@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b8a">
+<meta name="description" content="Allenati a riconoscere fiumi, torrenti, laghi e bacini del Piemonte.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<title>Idrografia del Piemonte</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>@font-face{font-family:"IM Fell English";font-weight:400;font-display:swap;src:url(fonts/im-fell-english-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+</style>
+<style>
+/* Layout: mappa a tutto schermo; pannello compatto in alto, campo in basso (modalità facile), elenco a tendina a destra.
+   Struttura e comportamento ripresi dai Comuni della Granda; dati e colori sull'acqua. */
+:root {
+  --bg: #e8eef1; --surface: #f8fbfc; --fg: #15262e; --muted: #546a74; --line: #4d6370; --fill: #dce5e8;
+  --found: #0f6b8a; --found-soft: #0f6b8a26; --on-found: #ffffff;
+  --river: #86a6b8; --river-relief: #d7eef7; --lake: #c4d9e4; --lake-b: #7d9fb2;
+  --lbl-halo: 0 0 1px color-mix(in srgb, var(--surface) 75%, transparent), 0 0 2.5px color-mix(in srgb, var(--surface) 35%, transparent);
+  --flash: #e09a2a; --missing: #b8473a; --knob: #ffffff;
+  --flash-soft: color-mix(in srgb, var(--flash) 45%, var(--surface));
+  --flag-a: #0f6b8a; --flag-b: #67b9cf; --flag-line: color-mix(in srgb, var(--flag-a) 28%, #e4e4e4);
+  --shadow: 0 4px 18px #15262e26;
+  --relief-opacity: 1; --found-relief: .3; --line-relief: #f3f0e6;
+  --display: "IM Fell English", Georgia, "Times New Roman", serif;
+  --num: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e161b; --surface: #15212a; --fg: #e3edf1; --muted: #93a7b1; --line: #9fb3be; --fill: #1f2e37;
+  --found: #5cc2de; --found-soft: #5cc2de30; --on-found: #06202a;
+  --river: #5a8299; --river-relief: #cfeaf5; --lake: #24465b; --lake-b: #5a8299;
+  --lbl-halo: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 2px var(--surface);
+  --flash: #f0b44a; --missing: #e0715f; --knob: #f3f5f9; --shadow: 0 4px 18px #0009;
+  --relief-opacity: .45; --found-relief: .15; --line-relief: #a7b3c2; --flag-b: #2e7f96; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e161b; --surface: #15212a; --fg: #e3edf1; --muted: #93a7b1; --line: #9fb3be; --fill: #1f2e37;
+  --found: #5cc2de; --found-soft: #5cc2de30; --on-found: #06202a;
+  --river: #5a8299; --river-relief: #cfeaf5; --lake: #24465b; --lake-b: #5a8299;
+  --lbl-halo: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 2px var(--surface);
+  --flash: #f0b44a; --missing: #e0715f; --knob: #f3f5f9; --shadow: 0 4px 18px #0009;
+  --relief-opacity: .45; --found-relief: .15; --line-relief: #a7b3c2; --flag-b: #2e7f96; color-scheme: dark }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; overflow: hidden; }
+#map { position: absolute; inset: 0; background: var(--bg); }
+.leaflet-container { font-family: var(--body); background: var(--bg); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Pannello */
+.panel {
+  position: absolute; z-index: 1000; top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  max-width: 420px; margin: 0 auto;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 8px 8px 17px; display: flex; flex-direction: column; gap: 6px;
+}
+.panel::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--muted); opacity: .75; pointer-events: none; }
+h1 { margin: 0 2px; font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .01em; }
+button {
+  font: inherit; font-family: var(--display); font-weight: 400; font-size: 16px; cursor: pointer; border: 0; border-radius: 10px;
+  padding: 8px 12px; background: var(--found); color: var(--on-found);
+}
+button:focus-visible, #guess:focus-visible, select:focus-visible { outline: 2px solid var(--flash); outline-offset: 2px; }
+button.ghost { background: transparent; color: var(--fg); border: 1.5px solid var(--fill); padding: 6px 10px; font-size: 16px; }
+form { display: flex; gap: 6px; align-items: stretch; margin: 0; }
+#guess { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--flash-soft); background: var(--bg); color: var(--fg); }
+#guess:focus { outline: none; border-color: var(--flash); }
+#guess, #liGuess { display: block; resize: none; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
+.icon-btn { display: inline-flex; align-items: center; gap: 2px; padding: 0 8px; background: transparent; color: var(--found); border: 1.5px solid var(--fill); }
+.icon-btn[aria-expanded="true"] { border-color: var(--found); color: var(--found); background: var(--found-soft); }
+.icon-btn svg { width: 20px; height: 20px; }
+.chev { width: 14px !important; height: 14px !important; transition: transform .2s; }
+[aria-expanded="true"] > .chev { transform: rotate(180deg); }
+.msg { position: absolute; z-index: 5; left: 8px; right: 8px; font-size: 14px; color: var(--muted); padding: 7px 10px; background: var(--surface); border-radius: 10px; box-shadow: 0 6px 18px #0003; pointer-events: none; }
+.msg.ok { color: var(--found); font-weight: 600; }
+.msg.no { color: var(--missing); }
+
+/* Opzioni */
+.options { display: grid; gap: 8px; padding: 6px 2px 4px; border-top: 1px solid var(--fill); }
+.switches { display: grid; gap: 2px; }
+.switch .lab { min-width: 7.2em; text-align: left; font-family: var(--display); font-size: 17px; }
+.switch { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: fit-content; padding: 5px 2px; background: none; color: var(--fg); font-weight: 500; font-size: 15px; border-radius: 6px; }
+.track { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--fill); transition: background .2s; flex: none; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 2px #0004; transition: transform .2s; }
+.switch[aria-checked="true"] .track { background: var(--found); }
+.switch[aria-checked="true"] .track::after { transform: translateX(16px); }
+.zone { display: flex; align-items: center; gap: 12px; padding: 2px 2px 4px; }
+.zone label { min-width: 7.2em; font-family: var(--display); font-size: 17px; }
+.zone select { flex: 1; min-width: 0; max-width: 15em; font: 500 15px var(--body); color: var(--fg); background: var(--bg); border: 1.5px solid var(--flash-soft); border-radius: 9px; padding: 6px 8px; }
+.actions { display: grid; gap: 6px; justify-items: start; }
+/* pulsanti d'azione: parte colorata a sinistra (acqua profonda e chiara), bordo fine a sinistra e sotto */
+.flagbtn { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 16em; height: 40px; padding: 0 12px 0 0; border-radius: 0 0 10px 0;
+  border: 0; border-left: 1.5px solid var(--flash-soft); border-bottom: 1.5px solid var(--flash-soft); background: var(--surface); color: var(--fg); overflow: hidden; text-align: left; font-size: 17px; }
+.flagbtn .flag { flex: none; width: 38px; height: 100%; display: grid; place-items: center; border-right: 1.5px solid var(--flag-line);
+  background: linear-gradient(180deg, var(--flag-a) 0 50%, var(--flag-b) 50%); }
+.flagbtn .flag svg { width: 19px; height: 19px; color: #fff; filter: drop-shadow(0 1px 1px #0008); }
+.flagbtn .lbl { font-family: var(--display); font-size: 17px; line-height: 1; }
+.flagbtn.on { background: color-mix(in srgb, var(--flag-a) 10%, var(--surface)); }
+.confirm { display: grid; gap: 8px; width: 100%; font-size: 14px; padding: 8px 10px; border-radius: 10px; background: var(--bg); }
+.confirm div { display: flex; gap: 8px; align-items: center; }
+.confirm button { padding: 6px 12px; font-size: 14px; }
+.confirm .flagbtn { width: auto; max-width: none; height: 36px; padding: 0 14px 0 0; }
+.confirm .flagbtn .flag { width: 34px; }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+
+.bar { flex: 1 1 0; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; min-width: 0; transition: flex-grow .4s ease, opacity .3s; }
+.collapsed .bar { flex-grow: 0; opacity: 0; }
+.panel.no-anim, .panel.no-anim * { transition: none !important; }
+.bar i { display: block; height: 100%; width: 0; background: var(--found); transition: width .4s; }
+.score { color: var(--found); font-family: var(--num); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score small { color: var(--muted); font-weight: 500; font-size: 14px; }
+.progress { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+
+/* Campo della modalità facile, in basso al centro */
+.dock { position: absolute; z-index: 1000; left: 0; right: 0; margin: 0 auto; width: min(420px, calc(100% - 24px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 44px); background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 8px; display: grid; gap: 6px; }
+.dock-lab { color: var(--found); text-align: center; font-family: var(--display); font-size: 18px; line-height: 1.1; padding-top: 2px; }
+.dock-row { display: flex; gap: 6px; align-items: stretch; }
+.dock .msg { left: 0; right: 0; bottom: calc(100% + 8px); top: auto !important; }
+.mode-li .dock { display: none; }
+body:not(.mode-li) .leaflet-bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-h, 100px)); }
+.toprow { display: flex; align-items: center; gap: 8px; }
+.toprow h1 { color: var(--found); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+
+/* Tendina elenco */
+.listbox { position: absolute; z-index: 1001; background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; right: 0; top: calc(100% + 6px); width: min(300px, calc(100vw - 24px)); }
+.listwrap { position: absolute; z-index: 1000; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); }
+.listwrap .flagbtn { width: auto; max-width: none; gap: 8px; padding-right: 10px; box-shadow: var(--shadow); white-space: nowrap; }
+.listwrap .flagbtn .lbl, .listwrap .flagbtn .chev { color: var(--found); }
+.listwrap .flagbtn .chev { width: 12px; height: 12px; flex: none; }
+.listwrap .flagbtn[aria-expanded="true"] { background: color-mix(in srgb, var(--flag-a) 10%, var(--surface)); }
+@media (max-width: 599px) {
+  .toprow h1 { font-size: 16px; }
+  .listwrap .flagbtn { gap: 6px; padding-right: 6px; }
+  .listwrap .flagbtn .flag { width: 30px; }
+  .listwrap .flagbtn .lbl { font-size: 15px; }
+}
+@media (max-width: 419px) {
+  .toprow h1 { font-size: 15px; }
+  .listwrap .flagbtn .lbl { white-space: normal; width: min-content; font-size: 14px; line-height: 1.05; }
+}
+@media (max-width: 899px) { .panel { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 62px); max-width: 420px; margin: 0; } }
+.listbox ul { list-style: none; margin: 0; padding: 6px 0; }
+.listbox li button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 5px 12px; cursor: pointer; font-family: var(--display); font-size: 16px; }
+.listbox li button small { font-family: var(--body); font-size: 12px; color: var(--muted); }
+.listbox li button:hover, .listbox li button:focus-visible { background: var(--found-soft); }
+.listbox .empty { padding: 8px 12px; color: var(--muted); font-size: 14px; }
+
+/* Nomi sulla mappa: un unico livello leggero */
+.lbl-layer { position: absolute; left: 0; top: 0; pointer-events: none; }
+.lbl-layer .lbl { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1.1; font-family: var(--display); font-size: 12.5px; color: var(--fg); text-shadow: var(--lbl-halo); }
+.lbl-layer .lbl.riv { font-style: italic; color: var(--found); }
+.lbl-layer .lbl.bac { font-size: 14px; letter-spacing: .02em; }
+.lbl-layer .lbl.miss { color: var(--missing); }
+.leaflet-zoom-anim .lbl-layer, .zooming .lbl-layer { visibility: hidden; }
+.hide-found .lbl:not(.miss) { display: none; }
+.leaflet-control-attribution { font-size: 10px; }
+.terrain-on .leaflet-tile-pane { opacity: var(--relief-opacity); }
+.leaflet-bar a { background: var(--surface); color: var(--fg); border-color: var(--fill); }
+.leaflet-bottom.leaflet-right { margin-bottom: env(safe-area-inset-bottom, 0px); margin-right: env(safe-area-inset-right, 0px); }
+
+/* Schermata iniziale: il reticolo vero del Piemonte disegnato sul fondo scuro */
+#home { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; overflow: hidden; overflow: clip;
+  background: radial-gradient(120% 90% at 50% 35%, #12313f 0%, #0a1a22 60%, #070f14 100%); }
+#heroCv { position: absolute; inset: 0; width: 100%; height: 100%; }
+#home::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, #0000 40%, #0006); pointer-events: none; }
+#home .home-stage, #home .gear { transition: opacity 1.5s ease-out, scale 1.5s cubic-bezier(.2,.7,.25,1); }
+html.intro #home .home-stage, html.intro #home .gear { opacity: 0; scale: .82; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #home .home-stage, #home .gear { transition: opacity .4s; scale: 1 !important; } }
+.gear { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--found); box-shadow: 0 6px 20px #0005; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.gear svg { width: 22px; height: 22px; transition: transform .4s; }
+.gear[aria-expanded="true"] svg { transform: rotate(60deg); }
+.sheet { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 64px); right: max(12px, env(safe-area-inset-right, 0px));
+  width: min(340px, calc(100% - 24px)); max-height: calc(100% - 90px); overflow-y: auto;
+  background: var(--surface); color: var(--fg); border-radius: 16px; box-shadow: 0 18px 50px #0007; padding: 14px; display: grid; gap: 12px; animation: pop .2s ease-out; }
+.app-ver { margin: 4px 0 0; text-align: left; font-size: 12px; color: var(--muted); opacity: .8; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--found); }
+.sheet .x { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); border: 0; font-size: 24px; line-height: 1; }
+.set-row { display: grid; gap: 6px; }
+.set-label { font-family: var(--display); font-size: 15px; color: var(--muted); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 11px; background: var(--bg); }
+.seg button { padding: 7px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-family: var(--display); font-size: 15px; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--found); box-shadow: 0 1px 4px #0003; }
+button.wide { width: 100%; padding: 10px 12px; font-size: 15px; }
+.sheet button.ghost.wide { border-color: var(--flash-soft); }
+#tExit { color: var(--found); }
+#tWipe:not(.armed) { color: var(--fg); }
+button.danger { color: var(--missing); border-color: color-mix(in srgb, var(--missing) 55%, transparent); }
+button.danger.armed { background: var(--missing); color: #fff; border-color: var(--missing); }
+.exit-ask { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 24px; background: rgba(10, 13, 20, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.exit-card { background: var(--surface); color: var(--fg); border-radius: 16px; padding: 26px 24px 22px;
+  box-shadow: inset 0 0 0 7px color-mix(in srgb, var(--flag-a) 9%, var(--surface)), inset 0 0 0 8.5px color-mix(in srgb, var(--flag-a) 32%, var(--surface)), 0 10px 40px #0008;
+  display: grid; gap: 16px; justify-items: center; width: min(320px, 100%); text-align: center; }
+.exit-card p { margin: 0; font-family: var(--display); font-size: 26px; }
+.exit-btns { display: grid; gap: 10px; width: 100%; }
+.exit-btns .flagbtn { max-width: none; }
+.exit-card small { color: var(--muted); font-size: 13px; }
+@media (hover: hover) {
+  .nduma:hover, #home .mode:hover { outline-color: var(--flash); }
+  .gear:hover { color: var(--flash); }
+  .sheet button.ghost.wide:hover { border-color: var(--flash); }
+  .sheet .x:hover, .seg button:hover, .switch:hover .lab { color: var(--flash); }
+  .icon-btn:hover { border-color: var(--flash); }
+  .flagbtn:hover { border-left-color: var(--flash); border-bottom-color: var(--flash); }
+  #form button[type="submit"]:hover, .li-row button[type="submit"]:hover { outline-color: var(--flash); }
+  #guess:hover, .li-row textarea:hover, .zone select:hover { border-color: var(--flash); }
+}
+.home-stage { position: relative; z-index: 2; width: min(460px, calc(100% - 32px)); display: grid; justify-items: center; }
+.nduma-box { display: grid; justify-items: center; gap: 26px; }
+.title-big { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(27px, 7.6vw, 44px); line-height: 1.05; white-space: nowrap; text-align: center;
+  color: #e9f6fa; text-shadow: 0 0 18px #5cc2de66, 0 4px 14px #000c; }
+.title-sub { margin: -14px 0 0; font-family: var(--display); font-size: 18px; color: #9cc9d8; text-align: center; }
+.nduma { font-family: var(--display); font-weight: 400; font-size: clamp(25px, 6.6vw, 32px); letter-spacing: .02em; line-height: 1;
+  padding: 8px 28px 10px; border-radius: 14px; color: #e9f6fa; background: #5cc2de22; border: 0; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  text-shadow: 0 2px 8px #000a; outline: 1px solid color-mix(in srgb, var(--flash) 50%, transparent); outline-offset: -5px;
+  box-shadow: inset 0 0 7px 2px color-mix(in srgb, var(--flash) 22%, transparent), 0 6px 18px #0003; }
+.home-card { width: 100%; display: grid; gap: 12px; animation: pop .25s ease-out; }
+.home-card .title-big { font-size: clamp(25px, 7vw, 38px); }
+.home-card .pick { margin: -4px 0 0; font-family: var(--display); font-size: 20px; color: #cfe7ef; text-align: center; }
+.mode-group { display: grid; gap: 6px; }
+.mode-group h3 { margin: 4px 0 0; font-family: var(--display); font-weight: 400; font-size: 19px; color: #e9f6fa; text-shadow: 0 1px 6px #000; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; text-align: left; padding: 10px 12px; border-radius: 14px; font-weight: 400;
+  background: color-mix(in srgb, var(--bg) 62%, transparent); color: var(--fg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  outline: 1px solid color-mix(in srgb, var(--flash) 50%, transparent); outline-offset: -5px;
+  box-shadow: inset 0 0 7px 2px color-mix(in srgb, var(--flash) 22%, transparent), 0 6px 18px #0003; }
+.mode b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--found); line-height: 1.05; }
+.mode span { font-family: var(--body); grid-column: 1 / 3; font-size: 12.5px; color: var(--muted); line-height: 1.25; }
+.mode em { font-style: normal; font-family: var(--num); font-weight: 600; font-size: 16px; color: var(--found); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .home-card { animation: none; } }
+
+/* Modalità difficile: niente campo fisso, pannello piccolo in alto a sinistra */
+.mode-li #tMissing { display: none; }
+.mode-li .panel { right: auto; width: min(360px, calc(100% - 86px)); margin: 0; }
+.panel.collapsed { right: auto; width: auto; }
+
+/* Casella sopra l'elemento toccato */
+.li-pop .leaflet-popup-content-wrapper { background: var(--surface); color: var(--fg); border-radius: 12px; box-shadow: var(--shadow); padding: 0; }
+.li-pop .leaflet-popup-tip { background: var(--surface); }
+.li-pop .leaflet-popup-content { margin: 8px; }
+.li-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.li-row { display: flex; gap: 6px; align-items: flex-start; }
+.li-row button { align-self: stretch; max-height: 40px; padding: 7px 11px; }
+.li-row textarea { flex: none; width: 150px; font: inherit; font-size: 16px; padding: 7px 9px; border-radius: 9px; border: 1.5px solid var(--flash-soft); background: var(--bg); color: var(--fg); }
+.li-row textarea:focus { outline: none; border-color: var(--flash); }
+#form button[type="submit"], .li-row button[type="submit"] { outline: 1px solid color-mix(in srgb, var(--flash) 60%, transparent); outline-offset: -4px; }
+.li-row .li-x { flex: none; width: 32px; padding: 0; border: none; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
+.li-kind { font-family: var(--display); font-size: 14px; color: var(--muted); }
+.shake { animation: shake .22s; }
+.wrong:is(input, textarea), .wrong:is(input, textarea):focus { border-color: #e0483a !important; background: #240403 !important; color: #fff !important; }
+.right:is(input, textarea), .right:is(input, textarea):focus, button.right { border: 1.5px solid #3fd58c !important; color: #fff !important; background: #0d3b25 !important; animation: glow 1s ease-out, popin .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 #3fd58c; } 30% { box-shadow: 0 0 0 4px #3fd58c88, 0 0 18px #3fd58c; } 100% { box-shadow: 0 0 0 2px #3fd58c33, 0 0 8px #3fd58c55; } }
+@keyframes popin { 40% { transform: scale(1.06); } }
+button.wrong { border: 1.5px solid #e0483a !important; background: #240403 !important; color: #fff !important; }
+@keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { .shake, .right:is(input, textarea), button.right { animation: none; } }
+
+/* Scheda informativa */
+.info-pop .leaflet-popup-content-wrapper { background: var(--surface); color: var(--fg); border-radius: 14px; box-shadow: var(--shadow); padding: 0; }
+.info-pop .leaflet-popup-tip { background: var(--surface); }
+.info-pop .leaflet-popup-content { margin: 0; }
+.info-pop a.leaflet-popup-close-button { color: var(--muted); top: 6px; right: 6px; font-size: 20px; }
+.info { width: min(300px, calc(100vw - 70px)); overflow-y: auto; padding: 14px 14px 10px; display: grid; gap: 8px; font-size: 14px; line-height: 1.4; }
+.info h3 { margin: 0; padding-right: 18px; font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.05; text-wrap: balance; color: var(--found); }
+.info .kind { color: var(--muted); font-size: 13px; margin-top: -4px; }
+.info .here { font-size: 13px; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--flash) 16%, var(--surface)); }
+.info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+.info dt { color: var(--muted); font-size: 13px; }
+.info dd { margin: 0; }
+.info details summary { cursor: pointer; color: var(--found); font-family: var(--display); font-size: 15px; }
+.info details p { margin: 4px 0 0; font-size: 13px; }
+.info small { color: var(--muted); font-size: 11px; }
+@media (min-width: 900px) { .panel { left: 16px; right: auto; width: 380px; margin: 0; padding: 10px 10px 19px; gap: 8px; } }
+@media (max-height: 520px) and (min-width: 600px) { .panel { right: auto; width: 380px; margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .bar i, .track, .track::after, .chev { transition: none; } }
+</style>
+<script>document.documentElement.classList.add("intro");window.__hostTheme=document.documentElement.getAttribute("data-theme");try{var t=localStorage.getItem("idro-pie-tema");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head><body>
+<div id="map" role="application" aria-label="Mappa dei corsi d'acqua del Piemonte"></div>
+
+<section id="home" aria-label="Scegli la modalità">
+  <canvas id="heroCv" aria-hidden="true"></canvas>
+  <button type="button" class="gear" id="tGear" aria-label="Impostazioni" aria-expanded="false" aria-controls="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <div class="sheet" id="settings" hidden role="dialog" aria-label="Impostazioni">
+    <div class="sheet-head"><h3>Impostazioni</h3><button type="button" class="x" data-close aria-label="Chiudi">×</button></div>
+    <div class="set-row">
+      <span class="set-label">Aspetto</span>
+      <div class="seg" id="themeSeg" role="radiogroup" aria-label="Aspetto">
+        <button type="button" role="radio" data-theme-v="auto">Automatico</button><button type="button" role="radio" data-theme-v="light">Chiaro</button><button type="button" role="radio" data-theme-v="dark">Scuro</button>
+      </div>
+    </div>
+    <button type="button" class="ghost wide danger" id="tWipe">Azzera tutti i progressi</button>
+    <button type="button" class="ghost wide" id="tExit">Esci dall'app</button>
+    <p class="app-ver">Idrografia del Piemonte · v0.2</p>
+  </div>
+  <div class="home-stage">
+    <div class="nduma-box" id="ndumaBox">
+      <h2 class="title-big">Idrografia del Piemonte</h2>
+      <p class="title-sub">fiumi, torrenti, laghi e bacini</p>
+      <button type="button" class="nduma" id="nduma">Inizia</button>
+    </div>
+    <div class="home-card" id="homeCard" hidden>
+      <h2 class="title-big">Idrografia del Piemonte</h2>
+      <p class="pick">Scegli la modalità</p>
+      <div class="mode-group">
+        <h3>Corsi d'acqua e laghi</h3>
+        <div class="modes">
+          <button type="button" class="mode" data-mode="cs"><b>Facile</b><em id="p-cs">0</em><span>Scrivi un nome: se c'è, si accende sulla mappa.</span></button>
+          <button type="button" class="mode" data-mode="cl"><b>Difficile</b><em id="p-cl">0</em><span>Tocca una linea o un lago e scrivi il nome.</span></button>
+        </div>
+      </div>
+      <div class="mode-group">
+        <h3>Bacini</h3>
+        <div class="modes">
+          <button type="button" class="mode" data-mode="bs"><b>Facile</b><em id="p-bs">0</em><span>Scrivi il nome di un bacino.</span></button>
+          <button type="button" class="mode" data-mode="bl"><b>Difficile</b><em id="p-bl">0</em><span>Tocca un bacino e scrivi il nome.</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="panel" aria-label="Gioco">
+  <div class="toprow" id="toprow">
+    <h1>Idrografia del Piemonte</h1>
+    <button type="button" class="icon-btn" id="tOptions" aria-expanded="true" aria-controls="options" title="Opzioni della mappa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <span class="sr">Opzioni</span>
+    </button>
+  </div>
+  <div class="progress">
+    <div class="bar" aria-hidden="true"><i id="barfill"></i></div>
+    <div class="score" aria-label="Trovati"><span id="count">0</span><small> / <span id="total">0</span></small></div>
+  </div>
+  <div id="msg" class="msg" aria-live="polite" hidden></div>
+  <div class="options" id="options">
+    <div class="zone"><label for="zone">Zona</label><select id="zone"></select></div>
+    <div class="switches">
+      <button type="button" class="switch" id="tTerrain" role="switch" aria-checked="false"><span class="lab">Rilievo</span><span class="track"></span></button>
+      <button type="button" class="switch" id="tLabels" role="switch" aria-checked="true"><span class="lab">Nomi trovati</span><span class="track"></span></button>
+    </div>
+    <div class="actions">
+      <button type="button" class="flagbtn" id="tMissing"><span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="lbl">Mostra mancanti</span></button>
+      <button type="button" class="flagbtn" id="tReset"><span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span><span class="lbl">Ricomincia</span></button>
+      <button type="button" class="flagbtn" id="tMenu"><span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span><span class="lbl">Cambia modalità</span></button>
+    </div>
+    <div id="confirm" class="confirm" hidden>
+      <span id="confirmText"></span>
+      <div><button type="button" id="confirmYes">Sì</button><button type="button" class="ghost" id="confirmNo">Annulla</button></div>
+    </div>
+    <div id="terrainNote" class="note" hidden></div>
+  </div>
+</section>
+
+<form id="form" class="dock" autocomplete="off">
+  <label for="guess" class="dock-lab" id="dockLab">Inserisci un corso d'acqua</label>
+  <div class="dock-row">
+    <textarea id="guess" rows="1" placeholder="Fiume, torrente, rio, lago…" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="go"></textarea>
+    <button type="submit">Prova</button>
+  </div>
+</form>
+
+<div class="listwrap">
+  <button type="button" class="flagbtn" id="tList" aria-expanded="false" aria-controls="listbox" title="Elenco Trovati">
+    <span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg></span>
+    <span class="lbl">Elenco Trovati</span>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <div class="listbox" id="listbox" hidden><ul id="list"></ul></div>
+</div>
+
+<div class="exit-ask" id="exitAsk" hidden role="alertdialog" aria-modal="true" aria-labelledby="exitQ">
+  <div class="exit-card">
+    <p id="exitQ">Vuoi uscire?</p>
+    <div class="exit-btns"><button type="button" class="flagbtn" id="exitYes"><span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></span><span class="lbl">Sì</span></button><button type="button" class="flagbtn" id="exitNo"><span class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="lbl">Resta</span></button></div>
+    <small id="exitHint" hidden>Per uscire premi ancora Indietro</small>
+  </div>
+</div>
+
+<script src="leaflet.js"></script>
+<script>
+// reticolo BDTRE, laghi, bacini ARPA e province, semplificati al massimo di 10 m e salvati in TopoJSON
+function topoDecode(t) {
+  const tf = t.transform;
+  const arcs = t.arcs.map(a => { let x = 0, y = 0; return a.map(p => (x += p[0], y += p[1], [y * tf.scale[1] + tf.translate[1], x * tf.scale[0] + tf.translate[0]])); });   // [lat, lng]
+  const line = ids => { const out = []; ids.forEach((i, k) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; out.push(...(k ? a.slice(1) : a)); }); return out; };
+  const geo = g => g.type === "LineString" ? [line(g.arcs)] : g.type === "MultiLineString" ? g.arcs.map(line)
+    : g.type === "Polygon" ? g.arcs.map(line) : g.type === "MultiPolygon" ? g.arcs.map(p => p.map(line)) : [];
+  const o = {};
+  for (const k in t.objects) o[k] = t.objects[k].geometries.filter(g => g.type).map(g => ({ p: g.properties, type: g.type, c: geo(g) }));
+  return o;
+}
+fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TOPO = topoDecode(D.topo);
+(function () {
+  const $ = id => document.getElementById(id);
+  const CV = new Map();
+  const css = n => { if (!CV.has(n)) CV.set(n, getComputedStyle(document.documentElement).getPropertyValue(n).trim()); return CV.get(n); };
+  const small = () => innerWidth < 600;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* ---------- Nomi: la qualifica (fiume, torrente, rio, lago…) si può omettere, ma se c'è deve essere quella ufficiale ---------- */
+  const QUAL = /^(fiume|torrente|rio|riale|rivo|lago|laghi|canale|naviglio|valle|vallone|fosso|bacino)\s+((di|del|della|dello|dei|degli|delle|d')\s*)?/;
+  const clean = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’`]/g, "'").replace(/'\s+/g, "'")
+    .replace(/\s*-\s*/g, " ").replace(/\b(santa|santo|sant'|san)\s*/g, "s ").replace(/\bs\.\s*/g, "s ").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
+  function split(s) { s = clean(s); const m = s.match(QUAL); return m ? [m[1], s.slice(m[0].length)] : [null, s]; }
+  function nameOk(typed, official) { const [qt, bt] = split(typed), [qo, bo] = split(official); return bt === bo && (qt === null || qt === qo || (qt === "bacino" && qo === null)); }
+
+  /* ---------- Elementi del gioco ---------- */
+  const KIND = { FIUME: "Fiume", TORRENTE: "Torrente", RIO: "Rio", CANALE: "Canale", NAVIGLIO: "Canale" };
+  const E = [];               // tutti gli elementi
+  const keyCount = {};
+  const mkKey = (pre, n) => { const k = pre + n; keyCount[k] = (keyCount[k] || 0) + 1; return keyCount[k] > 1 ? k + "#" + keyCount[k] : k; };
+  ATTR.rivers.forEach((a, i) => E.push({ set: "c", kind: "r", i, a, n: a.n, accept: [a.n, ...a.alt], r: a.r, prov: a.prov, lines: [], ring: [], key: mkKey("r:", a.n) }));
+  const R0 = 0, L0 = E.length;
+  ATTR.lakes.forEach((a, i) => E.push({ set: "c", kind: "l", i, a, n: a.n, accept: [a.n], r: a.r, prov: a.prov, lines: [], key: mkKey("l:", a.n) }));
+  const B0 = E.length;
+  ATTR.basins.forEach((a, i) => E.push({ set: "b", kind: "b", i, a, n: a.n, accept: [a.n, a.n.replace(/ e /, "-")], prov: a.prov, lines: [], key: mkKey("b:", a.k) }));
+  for (const f of TOPO.fiumi) { const e = E[R0 + f.p.i]; for (const l of f.c) { e.lines.push(l); e.ring.push(f.p.k); } }
+  ATTR.lakeGeo.forEach((g, i) => { E[L0 + i].lines = g; });     // i laghi non passano dal TopoJSON (vedi topo.sh)
+  for (const f of TOPO.bacini) { const e = E[B0 + f.p.i]; e.lines = f.type === "Polygon" ? [f.c] : f.c; }
+  const byKey = new Map(E.map(e => [e.key, e]));
+  const basinByK = new Map(E.filter(e => e.kind === "b").map(e => [e.a.k, e]));
+  const riversOfBasin = new Map();
+  // corsi d'acqua e laghi di ogni bacino: il bacino si colora quando sono tutti trovati
+  for (const e of E) if ((e.kind === "r" || e.kind === "l") && e.a.bac) { if (!riversOfBasin.has(e.a.bac)) riversOfBasin.set(e.a.bac, []); riversOfBasin.get(e.a.bac).push(e); }
+
+  /* ---------- Mappa ---------- */
+  const map = L.map("map", { zoomSnap: 0.25, attributionControl: true, zoomControl: false, preferCanvas: true });
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  map.attributionControl.setPrefix("").addAttribution("Regione Piemonte BDTRE · ARPA Piemonte (CC BY 4.0)");
+  const terrain = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 13, maxZoom: 18, attribution: "Rilievo © Esri" });
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, opacity: 0.85, attribution: "Satellite © Esri, Maxar, Earthstar Geographics" });
+  let tileFail = 0, tileOk = 0;
+  terrain.on("tileerror", () => { tileFail++; checkTiles(); }); terrain.on("tileload", () => tileOk++);
+  // livelli in ordine: bacini, province, laghi, corsi d'acqua; ognuno sul suo foglio (nessuno intercetta i tocchi: li gestisce onTap)
+  const pane = (n, z) => { map.createPane(n).style.zIndex = z; return L.canvas({ pane: n, padding: 0.3, tolerance: 0 }); };
+  const RB = pane("pBac", 380), RP = pane("pProv", 385), RL = pane("pLake", 390), RR = pane("pRiv", 395);
+  const provLayer = L.layerGroup().addTo(map);
+  const PROVS = TOPO.province.map(f => ({ s: f.p.s, poly: L.polygon(f.type === "Polygon" ? [f.c] : f.c, { renderer: RP, interactive: false }) }));
+  PROVS.forEach(p => p.poly.addTo(provLayer));
+  for (const e of E) {
+    if (e.kind === "r") e.layer = L.polyline(e.lines, { renderer: RR, interactive: false, lineCap: "round", lineJoin: "round" });
+    else if (e.kind === "l") e.layer = L.polygon(e.lines, { renderer: RL, interactive: false });
+    else e.layer = L.polygon(e.lines, { renderer: RB, interactive: false });
+    e.bounds = e.layer.getBounds();
+  }
+  const allBounds = L.latLngBounds([]); PROVS.forEach(p => allBounds.extend(p.poly.getBounds()));
+
+  /* ---------- Stato ---------- */
+  const MODES = { cs: "c", cl: "c", bs: "b", bl: "b" };
+  const KEY = m => "idro-pie-trovati-" + m;
+  const stores = { cs: new Set(), cl: new Set(), bs: new Set(), bl: new Set() };
+  let mode = "cs", found = stores.cs, set = "c", hard = false;
+  let showMissing = false, terrainOn = false, zone = "", sel = null, selRing = -1;
+  try { zone = localStorage.getItem("idro-pie-zona") || ""; } catch (e) {}
+  let zTop = 1002; const toFront = el => { el.style.zIndex = ++zTop; };
+  const inZone = e => !zone || e.prov.includes(zone);
+  const playable = e => e.set === set && inZone(e);
+  function save() { try { localStorage.setItem(KEY(mode), JSON.stringify([...found])); } catch (e) {} }
+  function load() { for (const m in stores) try { (JSON.parse(localStorage.getItem(KEY(m))) || []).forEach(k => byKey.has(k) && stores[m].add(k)); } catch (e) {} }
+  const isFound = e => found.has(e.key);
+  const basinDone = b => { const rs = riversOfBasin.get(b.a.k) || []; return rs.length > 0 && rs.every(isFound); };
+
+  /* ---------- Stile: spessore e area di tocco in pixel dello schermo (variante A) ---------- */
+  const VIS = { 1: 0, 2: 8, 3: 11, 4: 8 };                                  // zoom da cui si vede ogni livello
+  const WID = { 1: [2.2, 3.2, 4.4], 2: [1.3, 2, 2.8], 3: [1, 1.4, 2], 4: [1.3, 2, 2.8] };
+  const band = z => z < 9 ? 0 : z < 11 ? 1 : 2;
+  const shown = new Set();
+  function setVisible(e, v) { if (v === shown.has(e)) return; if (v) { e.layer.addTo(map); shown.add(e); } else { e.layer.remove(); shown.delete(e); } }
+  function riverVisible(e) {
+    if (!inZone(e)) return false;
+    if (set === "b") return e.r === 1;                                     // nei bacini: solo i fiumi, per orientarsi
+    return isFound(e) || map.getZoom() >= VIS[e.r];
+  }
+  function lakeVisible(e) { if (!inZone(e)) return false; if (set === "b") return e.r === 1; return isFound(e) || e.r === 1 || map.getZoom() >= 8; }
+  function style(e) {
+    const z = map.getZoom(), f = set === e.set && isFound(e), s = sel === e, miss = showMissing && set === e.set && !f;
+    if (e.kind === "r") {
+      const v = riverVisible(e); setVisible(e, v); if (!v) return;
+      if (set === "b") { e.layer.setStyle({ color: terrainOn ? css("--river-relief") : css("--river"), weight: 1.4, opacity: .8, dashArray: null }); return; }
+      const w = WID[e.r][band(z)];
+      e.layer.setStyle({ color: s ? css("--flash") : f ? css("--found") : miss ? css("--missing") : terrainOn ? css("--river-relief") : css("--river"),
+        weight: s || f ? w + 1.3 : w, opacity: 1, dashArray: e.r === 4 ? "6 4" : null });
+    } else if (e.kind === "l") {
+      const v = lakeVisible(e); setVisible(e, v); if (!v) return;
+      e.layer.setStyle({ stroke: true, weight: s || f ? 1.8 : 1, color: s ? css("--flash") : f ? css("--found") : css("--lake-b"),
+        fillColor: s ? css("--flash") : f ? css("--found") : miss ? css("--missing") : css("--lake"),
+        fillOpacity: s ? .75 : terrainOn ? (f ? .55 : miss ? .35 : .25) : (f ? .8 : miss ? .45 : 1) });
+    } else {
+      if (!inZone(e)) { setVisible(e, false); return; }
+      if (set === "b") {
+        setVisible(e, true);
+        e.layer.setStyle({ color: terrainOn ? css("--line-relief") : css("--line"), opacity: terrainOn ? 1 : .85, weight: s ? 3 : terrainOn ? 1.2 : .9,
+          fillColor: s ? css("--flash") : f ? css("--found") : miss ? css("--missing") : css("--fill"),
+          fillOpacity: s ? (terrainOn ? .6 : .85) : terrainOn ? (f ? +css("--found-relief") : miss ? .3 : 0) : (f ? .55 : miss ? .32 : .9) });
+      } else {   // nei corsi d'acqua il bacino si colora quando tutti i suoi corsi sono trovati
+        const done = basinDone(e); setVisible(e, done);
+        if (done) e.layer.setStyle({ stroke: false, fillColor: css("--found"), fillOpacity: terrainOn ? .12 : .16 });
+      }
+    }
+  }
+  function styleProv() {
+    PROVS.forEach(p => {
+      const on = !zone || p.s === zone;
+      p.poly.setStyle(set === "c"
+        ? { color: terrainOn ? css("--line-relief") : css("--line"), weight: .8, opacity: terrainOn ? .9 : .45, fill: !terrainOn, fillColor: css("--fill"), fillOpacity: on ? 1 : .35 }
+        : { color: terrainOn ? css("--line-relief") : css("--line"), weight: zone && on ? 1.8 : 1, opacity: zone && on ? .9 : .45, dashArray: "4 3", fill: false });
+    });
+  }
+  function restyleAll() { styleProv(); for (const e of E) style(e); labelsAll(); }
+
+  /* ---------- Nomi sulla mappa ---------- */
+  const LBL = new Map(), lblBox = L.DomUtil.create("div", "lbl-layer", map.getPane("tooltipPane"));
+  const LBLZ = { r: { 1: 7, 2: 9.5, 3: 11.5, 4: 9.5 }, l: { 1: 8, 2: 10.5 } };
+  const short = n => n.replace(/^(Fiume|Torrente|Rio|Canale) /, "");
+  function placeLbl(e, el) {
+    if (e.kind === "r") {
+      const a = map.latLngToLayerPoint(e.a.lab[0]), b = map.latLngToLayerPoint(e.a.lab[1]);
+      let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      el.style.transform = `translate(${Math.round((a.x + b.x) / 2)}px, ${Math.round((a.y + b.y) / 2)}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg) translateY(-0.55em)`;
+    } else { const p = map.latLngToLayerPoint(e.a.lp); el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%)`; }
+  }
+  function label(e) {
+    const z = map.getZoom(), f = set === e.set && isFound(e);
+    let st = e.set !== set || !inZone(e) ? 0 : f ? 1 : showMissing ? 2 : 0;
+    if (st && e.kind !== "b" && z < LBLZ[e.kind][e.r]) st = 0;
+    if (st && e.kind === "r" && !shown.has(e)) st = 0;
+    const c = LBL.get(e);
+    if (c && c.st === st) { if (st) placeLbl(e, c.el); return; }
+    if (c && c.el) c.el.remove();
+    let el = null;
+    if (st) { el = document.createElement("span"); el.className = "lbl " + (e.kind === "r" ? "riv" : e.kind === "b" ? "bac" : "") + (st === 2 ? " miss" : ""); el.textContent = e.kind === "r" ? short(e.n) : e.n; placeLbl(e, el); lblBox.append(el); }
+    LBL.set(e, { st, el });
+  }
+  function labelsAll() { for (const e of E) label(e); }
+  map.on("zoomstart", () => map.getContainer().classList.add("zooming"));
+  map.on("zoomend", () => { for (const e of E) style(e); labelsAll(); requestAnimationFrame(() => map.getContainer().classList.remove("zooming")); });
+  map.on("viewreset", labelsAll);
+  function updateLabelToggle() { $("map").classList.toggle("hide-found", $("tLabels").getAttribute("aria-checked") !== "true"); }
+
+  /* ---------- Contatore ed elenco ---------- */
+  const pool = () => E.filter(playable);
+  function renderCount() {
+    const P = pool(), n = P.filter(isFound).length;
+    $("count").textContent = n; $("total").textContent = P.length;
+    $("barfill").style.width = (P.length ? n / P.length * 100 : 0) + "%";
+    const ul = $("list"); ul.innerHTML = "";
+    const F = P.filter(isFound).sort((a, b) => short(a.n).localeCompare(short(b.n), "it"));
+    if (!F.length) ul.innerHTML = '<li class="empty">Ancora niente di trovato' + (zone ? " in questa zona" : "") + '.</li>';
+    else F.forEach(e => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.innerHTML = esc(short(e.n)) + (e.kind === "r" && e.n !== short(e.n) ? ' <small>' + esc(e.n.split(" ")[0].toLowerCase()) + '</small>' : "");
+      b.onclick = () => { if (small()) setList(false); focusOn(e, true); };
+      li.appendChild(b); ul.appendChild(li);
+    });
+    if (!$("listbox").hidden) placeList();
+  }
+
+  /* ---------- Messaggi ---------- */
+  const msg = $("msg"); let msgTimer;
+  function say(t, cls) {
+    clearTimeout(msgTimer);
+    msg.textContent = t; msg.className = "msg " + (cls || ""); msg.hidden = false;
+    if (hard) { $("panel").append(msg); const f = $("toprow"); msg.style.top = (f.offsetTop + f.offsetHeight + 6) + "px"; }
+    else $("form").append(msg);
+    msgTimer = setTimeout(() => { msg.hidden = true; }, cls === "no" ? 5000 : 3000);
+  }
+  function viewPad() {
+    const top = $("panel").getBoundingClientRect().bottom;
+    return { paddingTopLeft: [20, innerWidth >= 900 ? 20 : top + 10], paddingBottomRight: [20, hard ? 20 : $("form").offsetHeight + 60] };
+  }
+  function focusOn(e, flash) {
+    const b = e.bounds;
+    if (!map.getBounds().contains(b) || map.getZoom() < (e.kind === "r" ? VIS[e.r] : 7))
+      map.flyToBounds(b, Object.assign({ maxZoom: e.kind === "r" ? Math.max(9, VIS[e.r] + .5) : 11, duration: 0.8 }, viewPad()));
+    if (flash) {
+      const keep = sel; sel = e; style(e); if (e.layer.bringToFront && shown.has(e)) e.layer.bringToFront();
+      setTimeout(() => { sel = keep === e ? null : keep; style(e); }, 900);
+    }
+  }
+
+  /* ---------- Campo in basso (modalità facile) ---------- */
+  if (window.visualViewport) {
+    const vv = visualViewport, lift = () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); $("form").style.transform = k ? `translateY(${-k}px)` : ""; };
+    vv.addEventListener("resize", lift); vv.addEventListener("scroll", lift);
+  }
+  const dockH = () => document.documentElement.style.setProperty("--dock-h", ($("form").offsetHeight + 54) + "px");
+  addEventListener("resize", dockH); requestAnimationFrame(dockH);
+  function toEnd(t) { const k = t.value.length; t.focus(); try { t.setSelectionRange(k, k); } catch (e) {} }
+  function fitField(t) {
+    const cs = getComputedStyle(t), lh = parseFloat(cs.lineHeight) || 20;
+    const extra = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    t.style.height = "auto";
+    const need = t.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), max = lh * 2 + extra + 1;
+    t.style.height = Math.min(need, max) + "px"; t.style.overflowY = need > max ? "auto" : "hidden";
+  }
+  function nameField(t, onFit) {
+    const submit = () => t.form.requestSubmit();
+    t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); } });
+    t.addEventListener("beforeinput", e => { if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") { e.preventDefault(); submit(); } });
+    t.addEventListener("input", () => {
+      if (/[\r\n]/.test(t.value)) { const had = /[\r\n]\s*$/.test(t.value); t.value = t.value.replace(/\s*[\r\n]+\s*/g, " ").trimEnd(); if (had) submit(); }
+      fitField(t); if (onFit) onFit();
+    });
+  }
+  nameField($("guess"), dockH);
+  const clearMain = () => { $("guess").value = ""; fitField($("guess")); dockH(); };
+  const matches = raw => E.filter(e => e.set === set && e.accept.some(o => nameOk(raw, o)));
+  $("form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const inp = $("guess"), raw = inp.value.trim(); if (!raw) return;
+    const okBtn = $("form").querySelector('button[type="submit"]');
+    const M = matches(raw), Z = M.filter(inZone), nw = Z.filter(e => !isFound(e));
+    if (!M.length) { wrong(inp, okBtn); toEnd(inp); return; }
+    if (!Z.length) { say(M[0].n + ": è fuori dalla zona scelta.", ""); clearMain(); return; }
+    if (!nw.length) { say(Z[0].n + ": già trovato.", ""); focusOn(Z[0], true); clearMain(); return; }
+    // nomi uguali per corsi diversi: si accendono tutti quelli ancora da trovare
+    nw.forEach(e => found.add(e.key)); save(); restyleAll(); renderCount();
+    if (nw.length === 1) focusOn(nw[0], true);
+    else { const b = L.latLngBounds([]); nw.forEach(e => b.extend(e.bounds)); map.flyToBounds(b, Object.assign({ maxZoom: 10, duration: .8 }, viewPad())); say(nw.length + " con questo nome: " + nw.map(e => e.n).join(", "), "ok"); }
+    right(inp, okBtn); completed(); clearMain();
+  });
+  function completed() { const P = pool(); if (P.length && P.every(isFound)) say("Tutti e " + P.length + "! Zona completata.", "ok"); }
+  function wrong(...els) {
+    els.forEach(el => { clearTimeout(el._wt); el.classList.remove("shake", "right"); void el.offsetWidth; el.classList.add("wrong", "shake"); el._wt = setTimeout(() => el.classList.remove("wrong"), 900); });
+    els[0].addEventListener("input", () => els.forEach(el => el.classList.remove("wrong")), { once: true });
+  }
+  function right(...els) { els.forEach(el => { clearTimeout(el._wt); el.classList.remove("wrong", "shake", "right"); void el.offsetWidth; el.classList.add("right"); el._wt = setTimeout(() => el.classList.remove("right"), 1000); }); }
+
+  /* ---------- Pannello delle opzioni (si apre e chiude anche trascinando) ---------- */
+  (() => {
+    const pn = $("panel"); let y0 = null, x0 = 0;
+    pn.addEventListener("touchstart", e => { if (e.touches.length !== 1 || e.target.closest("input, textarea, select")) { y0 = null; return; } y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; }, { passive: true });
+    pn.addEventListener("touchend", e => {
+      if (y0 == null) return;
+      const t = e.changedTouches[0], dy = t.clientY - y0, dx = t.clientX - x0; y0 = null;
+      if (Math.abs(dy) < 35 || Math.abs(dx) > Math.abs(dy)) return;
+      const open = !$("options").hidden;
+      if (dy > 0 && !open) setOptions(true); else if (dy < 0 && open) setOptions(false);
+    }, { passive: true });
+  })();
+  function setOptions(open, instant) {
+    const pn = $("panel"), op = $("options");
+    if (pn._stop) pn._stop();
+    const clear = () => { ["overflow", "height", "opacity", "paddingTop", "paddingBottom", "marginTop"].forEach(k => op.style[k] = ""); pn.style.width = ""; };
+    clear();
+    const animate = !instant && !op.hidden !== open && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const w0 = pn.getBoundingClientRect().width, h0 = op.hidden ? 0 : op.getBoundingClientRect().height;
+    const gap = parseFloat(getComputedStyle(pn).rowGap) || 0;
+    $("tOptions").setAttribute("aria-expanded", open);
+    if (!open) $("confirm").hidden = true; else toFront(pn);
+    if (instant) pn.classList.add("no-anim");
+    pn.classList.toggle("collapsed", !open); op.hidden = !open;
+    if (instant) { void pn.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.remove("no-anim"))); }
+    const w1 = pn.getBoundingClientRect().width, h1 = open ? op.getBoundingClientRect().height : 0;
+    if (animate) {
+      const bt = parseFloat(getComputedStyle(op).borderTopWidth) || 0;
+      const S = { w: open ? w0 : w1, h: 0, o: 0, pt: 0, pb: 0, mt: -(gap + bt) }, F = { w: open ? w1 : w0, h: open ? h1 : h0, o: 1, pt: 6, pb: 4, mt: 0 };
+      const [A, B] = open ? [S, F] : [F, S];
+      const Lr = (k, e) => A[k] + (B[k] - A[k]) * e;
+      const setS = e => {
+        pn.style.width = Math.round(Lr("w", e)) + "px";
+        op.style.height = Math.round(Lr("h", e)) + "px"; op.style.opacity = Lr("o", e);
+        op.style.paddingTop = Math.round(Lr("pt", e)) + "px"; op.style.paddingBottom = Math.round(Lr("pb", e)) + "px"; op.style.marginTop = Math.round(Lr("mt", e)) + "px";
+      };
+      op.hidden = false; op.style.overflow = "hidden"; setS(0);
+      let stop = false; const t0 = performance.now();
+      pn._stop = () => { stop = true; pn._stop = null; clear(); op.hidden = !open; };
+      const step = now => {
+        if (stop) return;
+        const t = Math.min(1, (now - t0) / 420), e = 1 - Math.pow(1 - t, 3);
+        setS(e);
+        if (t < 1) requestAnimationFrame(step); else { pn._stop = null; op.hidden = !open; clear(); }
+      };
+      requestAnimationFrame(step);
+    }
+    try { localStorage.setItem("idro-pie-opzioni-aperte", open ? "1" : "0"); } catch (e) {}
+  }
+  $("tOptions").onclick = () => setOptions($("options").hidden);
+
+  function sw(id, fn) { const b = $(id); b.addEventListener("click", () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); fn(v); }); }
+  sw("tTerrain", v => {
+    terrainOn = v; $("map").classList.toggle("terrain-on", v);
+    if (v) { terrain.addTo(map); sat.addTo(map); } else { map.removeLayer(terrain); map.removeLayer(sat); $("terrainNote").hidden = true; }
+    restyleAll();
+  });
+  sw("tLabels", updateLabelToggle);
+  function checkTiles() {
+    if (terrainOn && tileFail > 4 && tileOk === 0) { const n = $("terrainNote"); n.textContent = "Rilievo non disponibile: serve la connessione."; n.hidden = false; }
+  }
+
+  /* Zona: tutto il Piemonte o una provincia */
+  $("zone").innerHTML = '<option value="">Tutto il Piemonte</option>' + Object.entries(ATTR.prov).sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<option value="${s}">${esc(n)}</option>`).join("");
+  $("zone").value = zone;
+  $("zone").onchange = () => {
+    zone = $("zone").value; try { localStorage.setItem("idro-pie-zona", zone); } catch (e) {}
+    map.closePopup(); restyleAll(); renderCount(); fitAll(true);
+  };
+
+  /* Conferme */
+  let onYes = null;
+  function ask(text, yesLabel, fn, after) {
+    if (after) after.insertAdjacentElement("afterend", $("confirm"));
+    $("confirmText").textContent = text;
+    const fl = after && after.querySelector(".flag");
+    if (fl) { $("confirmYes").className = "flagbtn"; $("confirmYes").innerHTML = fl.outerHTML + '<span class="lbl"></span>'; $("confirmYes").querySelector(".lbl").textContent = yesLabel; }
+    else { $("confirmYes").textContent = yesLabel; $("confirmYes").className = ""; }
+    onYes = fn; $("confirm").hidden = false; $("confirmYes").focus();
+  }
+  $("confirmYes").onclick = () => { $("confirm").hidden = true; const f = onYes; onYes = null; f && f(); };
+  $("confirmNo").onclick = () => { $("confirm").hidden = true; onYes = null; };
+  function setMissing(v) {
+    showMissing = v; const b = $("tMissing");
+    b.querySelector(".lbl").textContent = v ? "Nascondi mancanti" : "Mostra mancanti"; b.classList.toggle("on", v);
+    restyleAll();
+  }
+  $("tMissing").onclick = () => {
+    if (showMissing) { $("confirm").hidden = true; setMissing(false); return; }
+    ask("Mostrare nella mappa i nomi di quelli non ancora trovati?", "Mostra", () => setMissing(true), $("tMissing"));
+  };
+  $("tReset").onclick = () => ask("Cancellare tutto quello che hai trovato in questa modalità" + (zone ? " (in tutto il Piemonte)" : "") + "?", "Cancella", () => {
+    found.clear(); save(); restyleAll(); renderCount(); say("Si ricomincia da zero.", "");
+  }, $("tReset"));
+
+  /* Elenco a tendina */
+  function placeList() { const r = $("tList").getBoundingClientRect(); $("listbox").style.maxHeight = Math.max(140, Math.min(innerHeight - r.bottom - 22, innerHeight * 0.6)) + "px"; }
+  function setList(open) { if (open) toFront($("tList").parentNode); $("listbox").hidden = !open; $("tList").setAttribute("aria-expanded", open); if (open) placeList(); }
+  $("tList").onclick = () => setList($("listbox").hidden);
+  (() => {
+    const w = document.querySelector(".listwrap"), lb = $("listbox"); let y0 = null, x0 = 0, canClose = true;
+    w.addEventListener("touchstart", e => { if (e.touches.length !== 1) { y0 = null; return; } y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; canClose = !lb.contains(e.target) || lb.scrollTop + lb.clientHeight >= lb.scrollHeight - 2; }, { passive: true });
+    w.addEventListener("touchend", e => {
+      if (y0 == null) return;
+      const t = e.changedTouches[0], dy = t.clientY - y0, dx = t.clientX - x0; y0 = null;
+      if (Math.abs(dy) < 35 || Math.abs(dx) > Math.abs(dy)) return;
+      if (dy > 0 && lb.hidden) setList(true); else if (dy < 0 && !lb.hidden && canClose) setList(false);
+    }, { passive: true });
+  })();
+  addEventListener("resize", () => { if (!$("listbox").hidden) placeList(); });
+
+  /* Aspetto */
+  const KEY_THEME = "idro-pie-tema", hostTheme = window.__hostTheme;
+  function setTheme(v, keep) {
+    const r = document.documentElement;
+    if (v === "light" || v === "dark") r.setAttribute("data-theme", v); else if (hostTheme) r.setAttribute("data-theme", hostTheme); else r.removeAttribute("data-theme");
+    document.querySelectorAll("#themeSeg button").forEach(b => b.setAttribute("aria-checked", b.dataset.themeV === v));
+    if (keep) try { if (v === "auto") localStorage.removeItem(KEY_THEME); else localStorage.setItem(KEY_THEME, v); } catch (e) {}
+  }
+  let theme0 = "auto"; try { theme0 = localStorage.getItem(KEY_THEME) || "auto"; } catch (e) {}
+  setTheme(theme0);
+  document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => setTheme(b.dataset.themeV, true));
+  new MutationObserver(() => { CV.clear(); restyleAll(); drawHero(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { CV.clear(); restyleAll(); });
+
+  /* ---------- Tocco: il corso d'acqua visibile più vicino entro 18 px; a parità vince il più importante ---------- */
+  const TOL = 18;
+  function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy; let t = L2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); return [Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy), t]; }
+  function inRing(ll, ring) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[0] > ll.lat) !== (b[0] > ll.lat) && ll.lng < (b[1] - a[1]) * (ll.lat - a[0]) / (b[0] - a[0]) + a[1]) c = !c; } return c; }
+  const inPoly = (ll, polys) => polys.some(p => inRing(ll, p[0]) && !p.slice(1).some(h => inRing(ll, h)));
+  function hitTest(ll) {
+    const p = map.latLngToLayerPoint(ll), box = L.latLngBounds(map.layerPointToLatLng(p.add([TOL, TOL])), map.layerPointToLatLng(p.subtract([TOL, TOL])));
+    if (set === "c") {
+      let best = null, bd = Infinity, ring = 0, at = null;
+      for (const e of shown) {
+        if (e.kind !== "r" || !e.bounds.intersects(box)) continue;
+        e.lines.forEach((line, ri) => {
+          let prev = null;
+          for (const q0 of line) {
+            const q = map.latLngToLayerPoint(q0);
+            if (prev) { const [d, t] = segDist(p, prev[1], q); const s = d + (e.r - 1) * 0.75; if (s < bd) { bd = s; best = e; ring = ri; at = L.latLng(prev[0][0] + (q0[0] - prev[0][0]) * t, prev[0][1] + (q0[1] - prev[0][1]) * t); } }
+            prev = [q0, q];
+          }
+        });
+      }
+      if (best && bd <= TOL + 1.5) return { e: best, ring, at };
+      for (const e of shown) if (e.kind === "l" && e.bounds.contains(ll) && inPoly(ll, e.lines)) return { e, at: ll };
+      return null;
+    }
+    for (const e of shown) if (e.kind === "b" && e.bounds.contains(ll) && inPoly(ll, e.lines)) return { e, at: ll };
+    return null;
+  }
+  let clickT = null;
+  map.on("dblclick", () => { clearTimeout(clickT); clickT = null; });
+  map.on("click", ev => { clearTimeout(clickT); clickT = setTimeout(() => onTap(ev.latlng), 250); });   // aspetta: il doppio tocco serve a zoomare
+  function onTap(ll) {
+    const h = hitTest(ll);
+    if (!h) { map.closePopup(); return; }
+    if (isFound(h.e)) showInfo(h.e, h.ring, h.at);
+    else if (hard) askHere(h.e, h.at);
+  }
+  function select(e, ring) { const old = sel; sel = e; selRing = ring == null ? -1 : ring; if (old && old !== e) style(old); style(e); if (shown.has(e) && e.layer.bringToFront) e.layer.bringToFront(); }
+  function unselect() { const old = sel; sel = null; if (old) style(old); }
+
+  /* ---------- Scheda informativa ---------- */
+  const infoPop = L.popup({ className: "info-pop", autoPan: true, maxWidth: 340, minWidth: 0 });
+  infoPop.on("remove", unselect);
+  const fmt = (x, d) => x.toLocaleString("it-IT", { maximumFractionDigits: d == null ? 1 : d });
+  const listTxt = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
+  const provN = s => ATTR.prov[s] || s;
+  function infoHTML(e, ring) {
+    const a = e.a; let h = "", rows = [];
+    if (e.kind === "r") {
+      const kind = a.sq ? "Corso d'acqua" + (a.r === 2 ? " (livello dei torrenti)" : " (livello dei rii)") : (KIND[a.t] || "Corso d'acqua");
+      h += '<h3>' + esc(e.n) + '</h3><div class="kind">' + esc(kind) + ' · ' + fmt(a.km) + ' km in Piemonte</div>';
+      if (ring != null && ring >= 0) {
+        const nm = a.names[e.ring[ring]];
+        if (nm === "") h += '<div class="here">Questo tratto non ha nome nella cartografia regionale: lo consideriamo parte del ' + esc(short(e.n)) + '.</div>';
+        else if (nm !== e.n) h += '<div class="here">Questo tratto si chiama <b>' + esc(nm) + '</b>.</div>';
+      }
+      if (a.alt.length) rows.push(["Altri nomi", a.alt.join(", ")]);
+      if (a.src) rows.push([a.sb ? "Entra in Piemonte" : "Nasce a", a.src]);
+      if (a.recv) rows.push(["Sfocia in", a.recv + (a.mouth ? " (a " + a.mouth + ")" : "")]);
+      else if (a.mb || a.out) rows.push(["Esce dal Piemonte", a.mouth || "—"]);
+      else if (a.mouth) rows.push(["Finisce a", a.mouth]);
+      if (a.bac && basinByK.get(a.bac)) rows.push(["Bacino", basinByK.get(a.bac).n]);
+      rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
+    } else if (e.kind === "l") {
+      h += '<h3>' + esc(e.n) + '</h3><div class="kind">' + (a.art ? "Invaso artificiale" : "Lago") + ' · ' + fmt(a.a, 2) + ' km²' + (e.n === "Lago Maggiore" ? " in Piemonte" : "") + '</div>';
+      if (a.bac && basinByK.get(a.bac)) rows.push(["Bacino", basinByK.get(a.bac).n]);
+      rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
+    } else {
+      const rs = riversOfBasin.get(a.k) || [];
+      h += '<h3>Bacino ' + esc(e.n) + '</h3><div class="kind">Bacino idrografico · ' + fmt(a.a, 0) + ' km²</div>';
+      if (a.alto !== e.n) rows.push(["Fa parte di", "bacino " + a.alto]);
+      rows.push(["Corsi d'acqua e laghi del gioco", rs.length + " (trovati " + rs.filter(r => stores.cs.has(r.key) || stores.cl.has(r.key)).length + ")"]);
+      rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
+    }
+    h += '<dl>' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join("") + '</dl>';
+    if (e.kind !== "b" && a.com.length) h += '<details><summary>Comuni ' + (e.kind === "r" ? "attraversati" : "") + ' (' + a.com.length + ')</summary><p>' + esc(a.com.join(", ")) + '</p></details>';
+    h += '<small>Fonti: Regione Piemonte, BDTRE (reticolo idrografico e laghi) e limiti comunali 2026; ARPA Piemonte, bacini idrografici.</small>';
+    return h;
+  }
+  function popPad(pop) {
+    const top = $("panel").querySelector(".progress").getBoundingClientRect().bottom + 27;
+    const bottom = hard ? 10 : innerHeight - $("form").getBoundingClientRect().top + 10;
+    const left = !$("options").hidden ? $("panel").getBoundingClientRect().right + 10 : 10;
+    pop.options.autoPanPaddingTopLeft = L.point(innerWidth >= 900 ? left : 10, top);
+    pop.options.autoPanPaddingBottomRight = L.point(10, bottom);
+    return Math.max(150, innerHeight - top - bottom - 24);
+  }
+  function showInfo(e, ring, at) {
+    if (small() && !$("options").hidden) setOptions(false);
+    setList(false);
+    const box = document.createElement("div"); box.className = "info"; box.innerHTML = infoHTML(e, ring);
+    const mh = popPad(infoPop); box.style.maxHeight = mh + "px";
+    infoPop.setLatLng(at || (e.a.lp ? L.latLng(e.a.lp) : e.bounds.getCenter())).setContent(box).openOn(map);
+    select(e, ring);
+  }
+
+  /* ---------- Modalità difficile: casella sopra l'elemento toccato ---------- */
+  const liBox = document.createElement("form"); liBox.className = "li-form"; liBox.autocomplete = "off";
+  liBox.innerHTML = '<div class="li-kind" id="liKind"></div><div class="li-row"><textarea id="liGuess" rows="1" aria-label="Nome" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Nome…"></textarea><button type="submit">Prova</button><button type="button" class="li-x" aria-label="Chiudi">×</button></div>';
+  let target = null;
+  const pop = L.popup({ className: "li-pop", closeButton: false, autoPan: true, maxWidth: 400, minWidth: 0 });
+  const liInp = liBox.querySelector("#liGuess"), meas = document.createElement("canvas").getContext("2d");
+  function liFit() {
+    const cs = getComputedStyle(liInp), row = liBox.querySelector(".li-row");
+    meas.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    const textW = meas.measureText(liInp.value || liInp.placeholder).width + pad + 8;
+    const others = [...row.children].filter(c => c !== liInp).reduce((a, c) => a + c.getBoundingClientRect().width, 0) + 6 * (row.children.length - 1);
+    const room = map.getSize().x - 40, maxW = Math.max(150, Math.min(440, room) - others);
+    const w = Math.round(Math.min(Math.max(150, textW), maxW));
+    liInp.style.width = w + "px"; fitField(liInp);
+    pop.options.maxWidth = Math.max(200, room); pop.options.minWidth = Math.min(w + others + 1, pop.options.maxWidth);
+    if (pop.isOpen()) { pop._updateLayout(); pop._updatePosition(); pop._adjustPan(); }
+  }
+  nameField(liInp, liFit);
+  function askHere(e, at) {
+    target = e;
+    if (small() && !$("options").hidden) setOptions(false);
+    setList(false); select(e);
+    popPad(pop);
+    liBox.querySelector("#liKind").textContent = e.kind === "r" ? "Che corso d'acqua è?" : e.kind === "l" ? "Che lago è?" : "Che bacino è?";
+    pop.setLatLng(at || (e.a.lp ? L.latLng(e.a.lp) : e.bounds.getCenter())).setContent(liBox).openOn(map);
+    liInp.value = ""; pop.update(); liFit();
+    setTimeout(() => liInp.focus(), 60);
+  }
+  liBox.querySelector(".li-x").onclick = () => map.closePopup(pop);
+  pop.on("remove", () => { target = null; unselect(); });
+  liBox.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const raw = liInp.value.trim(); if (!raw || !target) return;
+    const btn = liBox.querySelector('button[type="submit"]');
+    if (target.accept.some(o => nameOk(raw, o))) {
+      const t = target; found.add(t.key); save(); renderCount();
+      right(liInp, btn); liInp.blur();
+      setTimeout(() => { if (target === t) map.closePopup(pop); restyleAll(); focusOn(t, true); }, 650);
+      completed(); return;
+    }
+    wrong(liInp, btn); toEnd(liInp);
+  });
+
+  /* ---------- Vista ---------- */
+  function zoneBounds() {
+    if (set === "b" && !zone) { const b = L.latLngBounds([]); E.forEach(e => e.kind === "b" && b.extend(e.bounds)); return b; }
+    if (!zone) return allBounds;
+    return PROVS.find(p => p.s === zone).poly.getBounds();
+  }
+  function fitAll(animate) {
+    const top = $("panel").getBoundingClientRect().bottom + 6, wide = innerWidth >= 900;
+    const bottom = hard ? 6 : $("form").offsetHeight + 50;
+    map.fitBounds(zoneBounds(), Object.assign({ animate: !!animate }, wide ? { paddingTopLeft: [400, 10], paddingBottomRight: [10, bottom] } : { paddingTopLeft: [6, top], paddingBottomRight: [6, bottom] }));
+  }
+
+  /* ---------- Schermata iniziale: il reticolo disegnato ---------- */
+  function drawHero() {
+    const cv = $("heroCv"); if ($("home").hidden) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const b = allBounds, k = Math.cos(45 * Math.PI / 180);
+    const bw = (b.getEast() - b.getWest()) * k, bh = b.getNorth() - b.getSouth();
+    const s = Math.min(W * .96 / bw, H * .9 / bh), ox = (W - bw * s) / 2, oy = (H - bh * s) / 2;
+    const X = q => ox + (q[1] - b.getWest()) * k * s, Y = q => oy + (b.getNorth() - q[0]) * s;
+    const path = rings => { g.beginPath(); for (const r of rings) r.forEach((q, i) => i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q))); };
+    g.lineJoin = g.lineCap = "round";
+    PROVS.forEach(p => { for (const poly of p.poly.getLatLngs()) { const rr = (Array.isArray(poly[0]) ? poly : [poly]).map(r => r.map(x => [x.lat, x.lng])); path(rr); g.fillStyle = "#ffffff07"; g.fill(); g.strokeStyle = "#9fd3e522"; g.lineWidth = .8; g.stroke(); } });
+    for (const lv of [3, 2, 4, 1]) for (const e of E) if (e.kind === "r" && e.r === lv) {
+      path(e.lines); g.strokeStyle = lv === 1 ? "#7fd6ef" : lv === 2 ? "#4fa9c8aa" : lv === 4 ? "#4fa9c866" : "#3b85a088";
+      g.lineWidth = lv === 1 ? 2.2 : lv === 2 ? 1.1 : .8; g.shadowColor = lv === 1 ? "#5cc2de" : "transparent"; g.shadowBlur = lv === 1 ? 8 : 0; g.stroke();
+    }
+    g.shadowBlur = 0;
+    for (const e of E) if (e.kind === "l") { for (const poly of e.lines) { path(poly); g.fillStyle = "#7fd6efcc"; g.fill(); } }
+  }
+  addEventListener("resize", () => requestAnimationFrame(drawHero));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const fontsP = document.fonts ? Promise.all(['400 1em "IM Fell English"', '400 1em Barlow', '600 1em "Barlow Condensed"'].map(f => document.fonts.load(f).catch(() => {}))).then(() => document.fonts.ready) : Promise.resolve();
+  Promise.all([Promise.race([fontsP, wait(3000)]), wait(1000 - performance.now())])
+    .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    .then(() => document.documentElement.classList.remove("intro"));
+
+  function renderHome() {
+    for (const m in stores) { const P = E.filter(e => e.set === MODES[m] && inZone(e)); $("p-" + m).textContent = P.filter(e => stores[m].has(e.key)).length + "/" + P.length; }
+  }
+  function startMode(m) {
+    mode = m; found = stores[m]; set = MODES[m]; hard = m === "cl" || m === "bl";
+    document.body.classList.toggle("mode-li", hard);
+    $("dockLab").textContent = set === "c" ? "Inserisci un corso d'acqua o un lago" : "Inserisci un bacino";
+    $("guess").placeholder = set === "c" ? (small() ? "Fiume, torrente, lago…" : "Fiume, torrente, rio, lago…") : "Bacino…";
+    map.closePopup(); setList(false); setMissing(false); $("confirm").hidden = true;
+    if (!$("options").hidden) setOptions(false, true);
+    $("home").hidden = true; inGame = true;
+    restyleAll(); renderCount(); updateLabelToggle(); dockH();
+    requestAnimationFrame(() => { map.invalidateSize(); fitAll(); });
+    if (!hard && !small()) $("guess").focus();
+  }
+  document.querySelectorAll(".mode").forEach(b => b.onclick = () => startMode(b.dataset.mode));
+  function showModes(on) { $("homeCard").hidden = !on; $("ndumaBox").hidden = on; if (on) $("homeCard").querySelector(".mode").focus({ preventScroll: true }); }
+  $("nduma").onclick = () => showModes(true);
+  $("home").addEventListener("click", e => { if (!e.target.closest(".home-stage, .sheet, .gear")) showModes(false); });
+  function openSheet(id) { $("settings").hidden = id !== "settings"; $("tGear").setAttribute("aria-expanded", !!id); if (id) showModes(false); disarm(); }
+  $("tGear").onclick = e => { e.stopPropagation(); openSheet($("settings").hidden ? "settings" : null); };
+  document.querySelectorAll(".sheet [data-close]").forEach(b => b.onclick = () => openSheet(null));
+  let wipeArmed = false, wipeTimer;
+  function disarm() { wipeArmed = false; clearTimeout(wipeTimer); $("tWipe").classList.remove("armed"); $("tWipe").textContent = "Azzera tutti i progressi"; }
+  $("tWipe").onclick = () => {
+    if (!wipeArmed) { wipeArmed = true; $("tWipe").classList.add("armed"); $("tWipe").textContent = "Vuoi azzerare tutto e ricominciare da capo?"; wipeTimer = setTimeout(disarm, 4000); return; }
+    for (const m in stores) { stores[m].clear(); try { localStorage.removeItem(KEY(m)); } catch (e) {} }
+    restyleAll(); renderCount(); renderHome(); disarm();
+  };
+  $("home").addEventListener("click", e => { if (!e.target.closest(".sheet, .gear")) openSheet(null); });
+  function goHome() { map.closePopup(); setList(false); renderHome(); showModes(false); $("home").hidden = false; requestAnimationFrame(drawHero); }
+
+  /* ---------- Indietro (telefono) ed Esc: un passo alla volta ---------- */
+  let inGame = false;
+  const sheetOpen = () => !$("settings").hidden;
+  const gameWindows = () => !!(map._popup && map.hasLayer(map._popup)) || !$("listbox").hidden || !$("options").hidden || !$("confirm").hidden;
+  function goBack() {
+    if (!$("exitAsk").hidden) { $("exitAsk").hidden = true; return; }
+    if (inGame) {
+      if (gameWindows()) { map.closePopup(); setList(false); $("confirm").hidden = true; if (!$("options").hidden) setOptions(false); }
+      else { inGame = false; goHome(); }
+    } else if (sheetOpen()) openSheet(null);
+    else if (!$("homeCard").hidden) showModes(false);
+  }
+  const steps = () => !$("exitAsk").hidden ? 0 : inGame ? 6 : (sheetOpen() || !$("homeCard").hidden) ? 2 : 1;
+  const depthOf = st => (st && st.d) || 0;
+  let depth = depthOf(history.state), skipPop = 0;
+  function syncBack(user) {
+    const need = steps();
+    if (need > depth) { if (user) try { while (depth < need) history.pushState({ d: ++depth }, ""); } catch (e) {} }
+    else if (need < depth && !skipPop) { skipPop = 1; history.go(need - depth); }
+  }
+  addEventListener("popstate", e => {
+    depth = depthOf(e.state);
+    if (skipPop) { skipPop = 0; syncBack(); return; }
+    if (inGame) { const w = gameWindows(); if (w) goBack(); if (!w || depth === 0) { if (gameWindows()) goBack(); goBack(); setTimeout(syncBack, 0); } return; }
+    if (depth === 0 && $("exitAsk").hidden) { let g = 4; while (steps() > 1 && g--) goBack(); askExit(); return; }
+    let guard = 4; while (steps() > depth && guard--) goBack();
+  });
+  function askExit() { $("exitHint").hidden = true; $("exitAsk").hidden = false; setTimeout(() => $("exitNo").focus(), 30); }
+  $("tExit").onclick = () => { openSheet(null); askExit(); };
+  $("exitNo").onclick = () => { $("exitAsk").hidden = true; };
+  $("exitAsk").addEventListener("click", e => { if (e.target === $("exitAsk")) $("exitAsk").hidden = true; });
+  $("exitYes").onclick = () => { try { window.close(); } catch (e) {} try { history.back(); } catch (e) {} setTimeout(() => { if (!document.hidden) $("exitHint").hidden = false; }, 400); };
+  addEventListener("click", () => setTimeout(() => syncBack(true), 0), true);
+  addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); goBack(); } setTimeout(() => syncBack(true), 0); }, true);
+  setTimeout(syncBack, 0);
+  $("tMenu").onclick = () => { inGame = false; goHome(); };
+
+  let optOpen = !small();
+  try { const s = localStorage.getItem("idro-pie-opzioni-aperte"); if (s !== null) optOpen = s === "1"; } catch (e) {}
+  setOptions(optOpen, true);
+  fitAll(); map.setMinZoom(map.getZoom() - 1);
+  const maxB = allBounds.pad(0.4);
+  map.setMaxBounds(maxB);
+  map.on("popupopen", () => map.setMaxBounds(null));
+  map.on("popupclose", () => setTimeout(() => { if (!map._popup || !map.hasLayer(map._popup)) map.setMaxBounds(maxB); }, 0));
+  load(); restyleAll(); renderCount(); updateLabelToggle(); renderHome(); requestAnimationFrame(drawHero);
+  window.__acque = { E, map, stores, startMode: m => startMode(m) };   // per le prove automatiche
+})();
+});
+if ("serviceWorker" in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller; let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !reloading) { reloading = true; location.reload(); } });
+  // GitHub Pages tiene in cache sw.js fino a 10 minuti: si legge la versione pubblicata con un indirizzo sempre nuovo
+  // e, se è cambiata, si registra il nuovo service worker con un indirizzo che la cache non conosce
+  const CUR = "0.2", reg0 = v => navigator.serviceWorker.register("sw.js?v=" + v, { updateViaCache: "none" });
+  reg0(CUR).then(reg => {
+    const chk = () => fetch("sw.js?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = /idro-pie-v([\d.]+)/.exec(t); if (m && m[1] !== CUR) reg0(m[1]); else reg.update(); }).catch(() => {});
+    chk();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chk(); });
+    setInterval(chk, 24 * 60 * 60 * 1000);
+  }).catch(() => {});
+}
+</script>
+
+</body></html>
