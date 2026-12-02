@@ -94,9 +94,6 @@ form { display: flex; gap: 6px; align-items: stretch; margin: 0; }
 .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 2px #0004; transition: transform .2s; }
 .switch[aria-checked="true"] .track { background: var(--found); }
 .switch[aria-checked="true"] .track::after { transform: translateX(16px); }
-.zone { display: flex; align-items: center; gap: 12px; padding: 2px 2px 4px; }
-.zone label { min-width: 7.2em; font-family: var(--display); font-size: 17px; }
-.zone select { flex: 1; min-width: 0; max-width: 15em; font: 500 15px var(--body); color: var(--fg); background: var(--bg); border: 1.5px solid var(--flash-soft); border-radius: 9px; padding: 6px 8px; }
 .actions { display: grid; gap: 6px; justify-items: start; }
 /* pulsanti d'azione: parte colorata a sinistra (acqua profonda e chiara), bordo fine a sinistra e sotto */
 .flagbtn { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 16em; height: 40px; padding: 0 12px 0 0; border-radius: 0 0 10px 0;
@@ -155,6 +152,12 @@ body:not(.mode-li) .leaflet-bottom { bottom: calc(env(safe-area-inset-bottom, 0p
 .listbox li button small { font-family: var(--body); font-size: 12px; color: var(--muted); }
 .listbox li button:hover, .listbox li button:focus-visible { background: var(--found-soft); }
 .listbox .empty { padding: 8px 12px; color: var(--muted); font-size: 14px; }
+.listbox li.grp { padding: 9px 12px 1px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); color: var(--muted); font-family: var(--body); font-size: 11.5px; letter-spacing: .02em; }
+.listbox li.grp:first-child { border-top: 0; margin-top: 0; padding-top: 3px; }
+.listbox li.grp.done { color: var(--found); font-weight: 600; }
+.listbox li.grp.done::after { content: " \2713"; }
+.listbox li.done { background: var(--found-soft); }
+.listbox li.grp.done { background: var(--found-soft); }
 
 /* Nomi sulla mappa: un unico livello leggero */
 .lbl-layer { position: absolute; left: 0; top: 0; pointer-events: none; }
@@ -216,7 +219,7 @@ button.danger.armed { background: var(--missing); color: #fff; border-color: var
   .icon-btn:hover { border-color: var(--flash); }
   .flagbtn:hover { border-left-color: var(--flash); border-bottom-color: var(--flash); }
   #form button[type="submit"]:hover, .li-row button[type="submit"]:hover { outline-color: var(--flash); }
-  #guess:hover, .li-row textarea:hover, .zone select:hover { border-color: var(--flash); }
+  #guess:hover, .li-row textarea:hover { border-color: var(--flash); }
 }
 .home-stage { position: relative; z-index: 2; width: min(460px, calc(100% - 32px)); display: grid; justify-items: center; }
 .nduma-box { display: grid; justify-items: center; gap: 26px; }
@@ -284,6 +287,12 @@ button.wrong { border: 1.5px solid #e0483a !important; background: #240403 !impo
 .info details summary { cursor: pointer; color: var(--found); font-family: var(--display); font-size: 15px; }
 .info details p { margin: 4px 0 0; font-size: 13px; }
 .info small { color: var(--muted); font-size: 11px; }
+.info .cur { border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); padding-top: 8px; }
+.info .cur h4 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: 16px; color: var(--found); }
+.info .cur ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.info .cur li { font-size: 13px; }
+.info .cur .fn { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
+.info .cur .fn a { color: inherit; }
 @media (min-width: 900px) { .panel { left: 16px; right: auto; width: 380px; margin: 0; padding: 10px 10px 19px; gap: 8px; } }
 @media (max-height: 520px) and (min-width: 600px) { .panel { right: auto; width: 380px; margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .bar i, .track, .track::after, .chev { transition: none; } }
@@ -307,12 +316,11 @@ button.wrong { border: 1.5px solid #e0483a !important; background: #240403 !impo
     </div>
     <button type="button" class="ghost wide danger" id="tWipe">Azzera tutti i progressi</button>
     <button type="button" class="ghost wide" id="tExit">Esci dall'app</button>
-    <p class="app-ver">Idrografia del Piemonte · v0.2</p>
+    <p class="app-ver">Idrografia del Piemonte · v0.18</p>
   </div>
   <div class="home-stage">
     <div class="nduma-box" id="ndumaBox">
       <h2 class="title-big">Idrografia del Piemonte</h2>
-      <p class="title-sub">fiumi, torrenti, laghi e bacini</p>
       <button type="button" class="nduma" id="nduma">Inizia</button>
     </div>
     <div class="home-card" id="homeCard" hidden>
@@ -322,14 +330,14 @@ button.wrong { border: 1.5px solid #e0483a !important; background: #240403 !impo
         <h3>Corsi d'acqua e laghi</h3>
         <div class="modes">
           <button type="button" class="mode" data-mode="cs"><b>Facile</b><em id="p-cs">0</em><span>Scrivi un nome: se c'è, si accende sulla mappa.</span></button>
-          <button type="button" class="mode" data-mode="cl"><b>Difficile</b><em id="p-cl">0</em><span>Tocca una linea o un lago e scrivi il nome.</span></button>
+          <button type="button" class="mode" data-mode="cl"><b>Difficile</b><em id="p-cl">0</em><span>Tocca un corso d'acqua o un lago e scrivi il suo nome.</span></button>
         </div>
       </div>
       <div class="mode-group">
         <h3>Bacini</h3>
         <div class="modes">
-          <button type="button" class="mode" data-mode="bs"><b>Facile</b><em id="p-bs">0</em><span>Scrivi il nome di un bacino.</span></button>
-          <button type="button" class="mode" data-mode="bl"><b>Difficile</b><em id="p-bl">0</em><span>Tocca un bacino e scrivi il nome.</span></button>
+          <button type="button" class="mode" data-mode="bs"><b>Facile</b><em id="p-bs">0</em><span>Scrivi un nome: se c'è, si accende sulla mappa.</span></button>
+          <button type="button" class="mode" data-mode="bl"><b>Difficile</b><em id="p-bl">0</em><span>Tocca un bacino e scrivi il suo nome.</span></button>
         </div>
       </div>
     </div>
@@ -351,7 +359,6 @@ button.wrong { border: 1.5px solid #e0483a !important; background: #240403 !impo
   </div>
   <div id="msg" class="msg" aria-live="polite" hidden></div>
   <div class="options" id="options">
-    <div class="zone"><label for="zone">Zona</label><select id="zone"></select></div>
     <div class="switches">
       <button type="button" class="switch" id="tTerrain" role="switch" aria-checked="false"><span class="lab">Rilievo</span><span class="track"></span></button>
       <button type="button" class="switch" id="tLabels" role="switch" aria-checked="true"><span class="lab">Nomi trovati</span><span class="track"></span></button>
@@ -407,7 +414,7 @@ function topoDecode(t) {
   for (const k in t.objects) o[k] = t.objects[k].geometries.filter(g => g.type).map(g => ({ p: g.properties, type: g.type, c: geo(g) }));
   return o;
 }
-fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TOPO = topoDecode(D.topo);
+fetch("dati.json?v=0.18").then(r => r.json()).then(D => { const ATTR = D.attr, TOPO = topoDecode(D.topo);
 (function () {
   const $ = id => document.getElementById(id);
   const CV = new Map();
@@ -416,11 +423,20 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   /* ---------- Nomi: la qualifica (fiume, torrente, rio, lago…) si può omettere, ma se c'è deve essere quella ufficiale ---------- */
-  const QUAL = /^(fiume|torrente|rio|riale|rivo|lago|laghi|canale|naviglio|valle|vallone|fosso|bacino)\s+((di|del|della|dello|dei|degli|delle|d')\s*)?/;
+  const QUAL = /^(fiume|torrente|rio|riale|rivo|lago|laghi|canale|naviglio|valle|vallone|fosso|bacino)\s+((della|dello|delle|degli|dei|del|di)\s+|d'\s*)?/;
   const clean = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’`]/g, "'").replace(/'\s+/g, "'")
     .replace(/\s*-\s*/g, " ").replace(/\b(santa|santo|sant'|san)\s*/g, "s ").replace(/\bs\.\s*/g, "s ").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
+  // "della Balma", "Vallone Costa Grossa": la preposizione iniziale si può omettere o scrivere,
+  // e una parola come "vallone" che fa parte del nome vale come nome e non come qualifica
+  const PREP = /^((della|dello|delle|degli|dei|del|di)\s+|d'\s*)/;
+  const noPrep = s => s.replace(PREP, "");
   function split(s) { s = clean(s); const m = s.match(QUAL); return m ? [m[1], s.slice(m[0].length)] : [null, s]; }
-  function nameOk(typed, official) { const [qt, bt] = split(typed), [qo, bo] = split(official); return bt === bo && (qt === null || qt === qo || (qt === "bacino" && qo === null)); }
+  function nameOk(typed, official) {
+    const t = clean(typed), [qt, bt] = split(typed), [qo, bo] = split(official);
+    const body = noPrep(bo), full = qo ? clean(official).slice(qo.length + 1) : null;     // nome senza la sola qualifica ufficiale
+    if (noPrep(t) === body || (full && noPrep(t) === noPrep(full))) return true;          // qualifica omessa
+    return qt !== null && (qt === qo || (qt === "bacino" && qo === null)) && noPrep(bt) === body;
+  }
 
   /* ---------- Elementi del gioco ---------- */
   const KIND = { FIUME: "Fiume", TORRENTE: "Torrente", RIO: "Rio", CANALE: "Canale", NAVIGLIO: "Canale" };
@@ -449,12 +465,13 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, opacity: 0.85, attribution: "Satellite © Esri, Maxar, Earthstar Geographics" });
   let tileFail = 0, tileOk = 0;
   terrain.on("tileerror", () => { tileFail++; checkTiles(); }); terrain.on("tileload", () => tileOk++);
-  // livelli in ordine: bacini, province, laghi, corsi d'acqua; ognuno sul suo foglio (nessuno intercetta i tocchi: li gestisce onTap)
+  // livelli in ordine: sfondo delle province, bacini, confini provinciali, laghi, corsi d'acqua; ognuno sul suo foglio (nessuno intercetta i tocchi: li gestisce onTap)
   const pane = (n, z) => { map.createPane(n).style.zIndex = z; return L.canvas({ pane: n, padding: 0.3, tolerance: 0 }); };
-  const RB = pane("pBac", 380), RP = pane("pProv", 385), RL = pane("pLake", 390), RR = pane("pRiv", 395);
+  const RP = pane("pProv", 380), RB = pane("pBac", 385), RPL = pane("pProvL", 388), RL = pane("pLake", 390), RR = pane("pRiv", 395);
   const provLayer = L.layerGroup().addTo(map);
   const PROVS = TOPO.province.map(f => ({ s: f.p.s, poly: L.polygon(f.type === "Polygon" ? [f.c] : f.c, { renderer: RP, interactive: false }) }));
   PROVS.forEach(p => p.poly.addTo(provLayer));
+  const PROVL = (ATTR.provLines || []).map(c => L.polyline(c, { renderer: RPL, interactive: false }).addTo(provLayer));
   for (const e of E) {
     if (e.kind === "r") e.layer = L.polyline(e.lines, { renderer: RR, interactive: false, lineCap: "round", lineJoin: "round" });
     else if (e.kind === "l") e.layer = L.polygon(e.lines, { renderer: RL, interactive: false });
@@ -469,7 +486,6 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   const stores = { cs: new Set(), cl: new Set(), bs: new Set(), bl: new Set() };
   let mode = "cs", found = stores.cs, set = "c", hard = false;
   let showMissing = false, terrainOn = false, zone = "", sel = null, selRing = -1;
-  try { zone = localStorage.getItem("idro-pie-zona") || ""; } catch (e) {}
   let zTop = 1002; const toFront = el => { el.style.zIndex = ++zTop; };
   const inZone = e => !zone || e.prov.includes(zone);
   const playable = e => e.set === set && inZone(e);
@@ -520,9 +536,11 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
     PROVS.forEach(p => {
       const on = !zone || p.s === zone;
       p.poly.setStyle(set === "c"
-        ? { color: terrainOn ? css("--line-relief") : css("--line"), weight: .8, opacity: terrainOn ? .9 : .45, fill: !terrainOn, fillColor: css("--fill"), fillOpacity: on ? 1 : .35 }
-        : { color: terrainOn ? css("--line-relief") : css("--line"), weight: zone && on ? 1.8 : 1, opacity: zone && on ? .9 : .45, dashArray: "4 3", fill: false });
+        ? { stroke: false, fill: !terrainOn, fillColor: css("--fill"), fillOpacity: 1 }
+        : { stroke: false, fill: false });
     });
+    const c = terrainOn ? css("--line-relief") : css("--line");
+    PROVL.forEach(l => l.setStyle(set === "c" ? { color: c, weight: 1.4, opacity: terrainOn ? .95 : .8, dashArray: "7 5" } : { color: c, weight: 1.6, opacity: terrainOn ? .95 : .85, dashArray: "3 5" }));
   }
   function restyleAll() { styleProv(); for (const e of E) style(e); labelsAll(); }
 
@@ -530,11 +548,59 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   const LBL = new Map(), lblBox = L.DomUtil.create("div", "lbl-layer", map.getPane("tooltipPane"));
   const LBLZ = { r: { 1: 7, 2: 9.5, 3: 11.5, 4: 9.5 }, l: { 1: 8, 2: 10.5 } };
   const short = n => n.replace(/^(Fiume|Torrente|Rio|Canale) /, "");
+  // riquadro visibile (in punti del layer), al netto del pannello in alto e del campo in basso
+  function viewRect() {
+    const s = map.getSize(), top = innerWidth >= 900 ? 16 : Math.max(16, $("panel").getBoundingClientRect().bottom - map.getContainer().getBoundingClientRect().top + 8);
+    const bot = hard ? 16 : $("form").offsetHeight + 30;
+    return L.bounds(map.containerPointToLayerPoint([16, top]), map.containerPointToLayerPoint([s.x - 16, Math.max(top + 40, s.y - bot)]));
+  }
+  // il nome segue la parte del corso inquadrata: tratto visibile più lungo, nome al suo centro e orientato lungo il corso
+  function dynLab(e, R, w) {
+    const o = map.getPixelOrigin(), z = map.getZoom() + ":" + o.x + ":" + o.y;   // i punti del layer cambiano con zoom e origine
+    if (e._pz !== z) { e._pp = e.lines.map(l => l.map(ll => map.latLngToLayerPoint(ll))); e._pz = z; }
+    const runs = [];
+    for (const P of e._pp) {
+      let run = null;
+      const flush = () => { if (run) runs.push(run); run = null; };
+      for (let i = 1; i < P.length; i++) {
+        const sg = L.LineUtil.clipSegment(P[i - 1], P[i], R, false, false);
+        if (!sg) { flush(); continue; }
+        if (run && run[run.length - 1].equals(sg[0])) run.push(sg[1]); else { flush(); run = [sg[0], sg[1]]; }
+      }
+      flush();
+    }
+    // i tratti del corso che si toccano formano un'unica linea
+    const near = (p, q) => Math.abs(p.x - q.x) < 1.5 && Math.abs(p.y - q.y) < 1.5;
+    for (let joined = true; joined;) {
+      joined = false;
+      for (let i = 0; i < runs.length && !joined; i++) for (let j = 0; j < runs.length && !joined; j++) {
+        if (i === j) continue; const A = runs[i], B = runs[j];
+        let C = null;
+        if (near(A[A.length - 1], B[0])) C = A.concat(B.slice(1));
+        else if (near(A[A.length - 1], B[B.length - 1])) C = A.concat(B.slice(0, -1).reverse());
+        else if (near(A[0], B[0]) && i < j) C = A.slice().reverse().concat(B.slice(1));
+        if (C) { runs[i] = C; runs.splice(j, 1); joined = true; }
+      }
+    }
+    let best = null, bestL = 0;
+    for (const r of runs) { let l = 0; for (let i = 1; i < r.length; i++) l += r[i - 1].distanceTo(r[i]); if (l > bestL) { best = r; bestL = l; } }
+    if (!best || bestL < 12) return null;
+    const at = d => { for (let i = 1; i < best.length; i++) { const l = best[i - 1].distanceTo(best[i]); if (d <= l || i === best.length - 1) { const t = l ? Math.min(1, d / l) : 0; return L.point(best[i - 1].x + (best[i].x - best[i - 1].x) * t, best[i - 1].y + (best[i].y - best[i - 1].y) * t); } d -= l; } return best[0]; };
+    const h = Math.min(w / 2, bestL / 2), m = bestL / 2;
+    return [at(m - h), at(m + h), at(m)];
+  }
   function placeLbl(e, el) {
     if (e.kind === "r") {
-      const a = map.latLngToLayerPoint(e.a.lab[0]), b = map.latLngToLayerPoint(e.a.lab[1]);
+      let a = map.latLngToLayerPoint(e.a.lab[0]), b = map.latLngToLayerPoint(e.a.lab[1]), c = null;
+      const R = viewRect();
+      if (!R.contains(L.point((a.x + b.x) / 2, (a.y + b.y) / 2)) && e.bounds && map.getBounds().intersects(e.bounds)) {
+        const d = dynLab(e, R, el._w || (el._w = el.offsetWidth) || short(e.n).length * 7 + 8);
+        if (d) [a, b, c] = d;
+      }
       let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      el.style.transform = `translate(${Math.round((a.x + b.x) / 2)}px, ${Math.round((a.y + b.y) / 2)}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg) translateY(-0.55em)`;
+      const mx = c ? c.x : (a.x + b.x) / 2, my = c ? c.y : (a.y + b.y) / 2;
+      el.style.transform = `translate(${Math.round(mx)}px, ${Math.round(my)}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg) translateY(-0.55em)`;
+      return;
     } else { const p = map.latLngToLayerPoint(e.a.lp); el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%)`; }
   }
   function label(e) {
@@ -552,11 +618,21 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   function labelsAll() { for (const e of E) label(e); }
   map.on("zoomstart", () => map.getContainer().classList.add("zooming"));
   map.on("zoomend", () => { for (const e of E) style(e); labelsAll(); requestAnimationFrame(() => map.getContainer().classList.remove("zooming")); });
-  map.on("viewreset", labelsAll);
+  map.on("viewreset moveend", labelsAll);
   function updateLabelToggle() { $("map").classList.toggle("hide-found", $("tLabels").getAttribute("aria-checked") !== "true"); }
 
   /* ---------- Contatore ed elenco ---------- */
   const pool = () => E.filter(playable);
+  // corsi d'acqua che danno il nome al bacino (per "Neva e Pennavaira" o "Grana-Mellea" tutti i nomi, salvo un corso che li porti tutti; "Alto Po" → Po)
+  const namerCache = new Map();
+  function basinNamers(b) {
+    if (namerCache.has(b.a.k)) return namerCache.get(b.a.k);
+    const base = clean(b.n.replace(/^Alto /, "")), rs = E.filter(e => e.kind === "r");
+    const by = nm => rs.filter(e => [e.n, ...e.a.alt].some(x => clean(short(x)) === nm));
+    const whole = by(base), parts = base.split(/\s+e\s+|-/).map(by);
+    const out = whole.length ? [whole] : parts.filter(p => p.length);
+    namerCache.set(b.a.k, out); return out;
+  }
   function renderCount() {
     const P = pool(), n = P.filter(isFound).length;
     $("count").textContent = n; $("total").textContent = P.length;
@@ -564,12 +640,29 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
     const ul = $("list"); ul.innerHTML = "";
     const F = P.filter(isFound).sort((a, b) => short(a.n).localeCompare(short(b.n), "it"));
     if (!F.length) ul.innerHTML = '<li class="empty">Ancora niente di trovato' + (zone ? " in questa zona" : "") + '.</li>';
-    else F.forEach(e => {
-      const li = document.createElement("li"), b = document.createElement("button");
-      b.innerHTML = esc(short(e.n)) + (e.kind === "r" && e.n !== short(e.n) ? ' <small>' + esc(e.n.split(" ")[0].toLowerCase()) + '</small>' : "");
-      b.onclick = () => { if (small()) setList(false); focusOn(e, true); };
-      li.appendChild(b); ul.appendChild(li);
-    });
+    else {
+      const item = e => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.innerHTML = esc(short(e.n)) + (e.kind === "r" && e.n !== short(e.n) ? ' <small>' + esc(e.n.split(" ")[0].toLowerCase()) + '</small>' : "");
+        b.onclick = () => { if (small()) setList(false); focusOn(e, true); };
+        li.appendChild(b); ul.appendChild(li); return li;
+      };
+      if (set !== "c") F.forEach(item);
+      else {
+        // corsi d'acqua e laghi raggruppati per bacino; il nome del bacino compare quando è stato trovato il corso che glielo dà
+        const groups = new Map();
+        for (const e of F) { const k = e.a.bac || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+        const named = k => { const b = basinByK.get(k); if (!b) return false; const nm = basinNamers(b); return nm.length > 0 && nm.every(es => es.some(isFound)); };
+        const G = [...groups].map(([k, es]) => ({ k, es, t: !k ? "Altri" : named(k) ? "Bacino " + basinByK.get(k).n : "Bacino ???" }));
+        G.sort((a, b) => (a.t === "Altri") - (b.t === "Altri") || (a.t === "Bacino ???") - (b.t === "Bacino ???") || (a.t === "Bacino ???" ? short(a.es[0].n).localeCompare(short(b.es[0].n), "it") : a.t.localeCompare(b.t, "it")));
+        for (const g of G) {
+          const b = basinByK.get(g.k), done = !!(b && basinDone(b));   // bacino completato: spunta e sfondo
+          const h = document.createElement("li"); h.className = "grp" + (done ? " done" : ""); h.textContent = g.t; ul.appendChild(h);
+          if (done) h.title = "Bacino completato";
+          g.es.forEach(e => { const li = item(e); if (done) li.classList.add("done"); });
+        }
+      }
+    }
     if (!$("listbox").hidden) placeList();
   }
 
@@ -588,8 +681,13 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
   }
   function focusOn(e, flash) {
     const b = e.bounds;
-    if (!map.getBounds().contains(b) || map.getZoom() < (e.kind === "r" ? VIS[e.r] : 7))
-      map.flyToBounds(b, Object.assign({ maxZoom: e.kind === "r" ? Math.max(9, VIS[e.r] + .5) : 11, duration: 0.8 }, viewPad()));
+    const minZ = e.kind === "r" ? VIS[e.r] : 7, z = map.getZoom();
+    if (!map.getBounds().contains(b) || z < minZ) {
+      // zoom quanto serve a far stare tutto il corso (al massimo 12.5); se ci sta già allo zoom attuale si sposta senza cambiare zoom
+      const pad = viewPad(), fit = map.getBoundsZoom(b, false, L.point(pad.paddingTopLeft).add(pad.paddingBottomRight));
+      const target = Math.min(fit, 12.5), keep = z <= fit && z >= Math.max(minZ, Math.min(target, 11));
+      map.flyToBounds(b, Object.assign({ maxZoom: keep ? z : Math.max(target, minZ + .5), duration: 0.8 }, pad));
+    }
     if (flash) {
       const keep = sel; sel = e; style(e); if (e.layer.bringToFront && shown.has(e)) e.layer.bringToFront();
       setTimeout(() => { sel = keep === e ? null : keep; style(e); }, 900);
@@ -706,13 +804,6 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
     if (terrainOn && tileFail > 4 && tileOk === 0) { const n = $("terrainNote"); n.textContent = "Rilievo non disponibile: serve la connessione."; n.hidden = false; }
   }
 
-  /* Zona: tutto il Piemonte o una provincia */
-  $("zone").innerHTML = '<option value="">Tutto il Piemonte</option>' + Object.entries(ATTR.prov).sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<option value="${s}">${esc(n)}</option>`).join("");
-  $("zone").value = zone;
-  $("zone").onchange = () => {
-    zone = $("zone").value; try { localStorage.setItem("idro-pie-zona", zone); } catch (e) {}
-    map.closePopup(); restyleAll(); renderCount(); fitAll(true);
-  };
 
   /* Conferme */
   let onYes = null;
@@ -818,7 +909,7 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
     const a = e.a; let h = "", rows = [];
     if (e.kind === "r") {
       const kind = a.sq ? "Corso d'acqua" + (a.r === 2 ? " (livello dei torrenti)" : " (livello dei rii)") : (KIND[a.t] || "Corso d'acqua");
-      h += '<h3>' + esc(e.n) + '</h3><div class="kind">' + esc(kind) + ' · ' + fmt(a.km) + ' km in Piemonte</div>';
+      h += '<h3>' + esc(e.n) + '</h3><div class="kind">' + esc(kind) + ' · ' + fmt(a.lt) + ' km</div>';
       if (ring != null && ring >= 0) {
         const nm = a.names[e.ring[ring]];
         if (nm === "") h += '<div class="here">Questo tratto non ha nome nella cartografia regionale: lo consideriamo parte del ' + esc(short(e.n)) + '.</div>';
@@ -826,24 +917,23 @@ fetch("dati.json?v=0.2").then(r => r.json()).then(D => { const ATTR = D.attr, TO
       }
       if (a.alt.length) rows.push(["Altri nomi", a.alt.join(", ")]);
       if (a.src) rows.push([a.sb ? "Entra in Piemonte" : "Nasce a", a.src]);
-      if (a.recv) rows.push(["Sfocia in", a.recv + (a.mouth ? " (a " + a.mouth + ")" : "")]);
+      if (a.fz) rows.push(["Sfocia in", a.fz.in + " (" + a.fz.at + ")"]);
+      else if (a.recv) rows.push(["Sfocia in", a.recv + (a.mouth ? " (a " + a.mouth + ")" : "")]);
       else if (a.mb || a.out) rows.push(["Esce dal Piemonte", a.mouth || "—"]);
       else if (a.mouth) rows.push(["Finisce a", a.mouth]);
       if (a.bac && basinByK.get(a.bac)) rows.push(["Bacino", basinByK.get(a.bac).n]);
-      rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
     } else if (e.kind === "l") {
       h += '<h3>' + esc(e.n) + '</h3><div class="kind">' + (a.art ? "Invaso artificiale" : "Lago") + ' · ' + fmt(a.a, 2) + ' km²' + (e.n === "Lago Maggiore" ? " in Piemonte" : "") + '</div>';
       if (a.bac && basinByK.get(a.bac)) rows.push(["Bacino", basinByK.get(a.bac).n]);
-      rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
     } else {
-      const rs = riversOfBasin.get(a.k) || [];
       h += '<h3>Bacino ' + esc(e.n) + '</h3><div class="kind">Bacino idrografico · ' + fmt(a.a, 0) + ' km²</div>';
       if (a.alto !== e.n) rows.push(["Fa parte di", "bacino " + a.alto]);
-      rows.push(["Corsi d'acqua e laghi del gioco", rs.length + " (trovati " + rs.filter(r => stores.cs.has(r.key) || stores.cl.has(r.key)).length + ")"]);
       rows.push(["Provinc" + (a.prov.length > 1 ? "e" : "ia"), listTxt(a.prov.map(provN))]);
     }
     h += '<dl>' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join("") + '</dl>';
     if (e.kind !== "b" && a.com.length) h += '<details><summary>Comuni ' + (e.kind === "r" ? "attraversati" : "") + ' (' + a.com.length + ')</summary><p>' + esc(a.com.join(", ")) + '</p></details>';
+    const cur = (ATTR.cur || {})[e.kind === "b" ? "b:" + a.k : e.n];
+    if (cur && cur.length) h += '<div class="cur"><h4>Lo sapevi che…</h4><ul>' + cur.map(c => '<li>' + esc(c.t) + '<span class="fn">Fonti: ' + c.fonti.map(f => '<a href="' + esc(f.u) + '" target="_blank" rel="noopener">' + esc(f.n) + '</a>').join(", ") + '</span></li>').join("") + '</ul></div>';
     h += '<small>Fonti: Regione Piemonte, BDTRE (reticolo idrografico e laghi) e limiti comunali 2026; ARPA Piemonte, bacini idrografici.</small>';
     return h;
   }
@@ -1033,7 +1123,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !reloading) { reloading = true; location.reload(); } });
   // GitHub Pages tiene in cache sw.js fino a 10 minuti: si legge la versione pubblicata con un indirizzo sempre nuovo
   // e, se è cambiata, si registra il nuovo service worker con un indirizzo che la cache non conosce
-  const CUR = "0.2", reg0 = v => navigator.serviceWorker.register("sw.js?v=" + v, { updateViaCache: "none" });
+  const CUR = "0.18", reg0 = v => navigator.serviceWorker.register("sw.js?v=" + v, { updateViaCache: "none" });
   reg0(CUR).then(reg => {
     const chk = () => fetch("sw.js?t=" + Date.now(), { cache: "no-store" }).then(r => r.text()).then(t => { const m = /idro-pie-v([\d.]+)/.exec(t); if (m && m[1] !== CUR) reg0(m[1]); else reg.update(); }).catch(() => {});
     chk();

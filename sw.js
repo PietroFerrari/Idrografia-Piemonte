@@ -1,9 +1,9 @@
 // Idrografia del Piemonte: service worker. La versione nel nome della cache è letta anche dalla pagina.
-const CACHE = "idro-pie-v0.2";
+const CACHE = "idro-pie-v0.18";
 const FILES = ["./", "index.html", "dati.json", "leaflet.js", "leaflet.css", "manifest.webmanifest", "fonts/barlow-condensed-latin-500-normal.woff2", "fonts/barlow-condensed-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-500-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/im-fell-english-latin-400-normal.woff2", "icone/icona-192.png", "icone/icona-512.png", "icone/icona-maskable-512.png", "icone/icona-180.png"];
 self.addEventListener("install", e => {
   // si scaricano i file con ?v= e cache "reload", per non prendere copie vecchie dalla cache di GitHub Pages (10 minuti)
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => fetch(f + (f.includes("?") ? "&" : "?") + "v=0.2", { cache: "reload" })
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => fetch(f + (f.includes("?") ? "&" : "?") + "v=0.18", { cache: "reload" })
     .then(r => { if (!r.ok) throw new Error(f); return c.put(f, r); })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
